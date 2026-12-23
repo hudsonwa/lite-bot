@@ -62,11 +62,26 @@ Open the **[live demo](https://hudsonwa.github.io/lite-bots/)** (or open `index.
 - **Main screen:** 9 sample bots (33 preloaded messages), Pinned & Recent sections (unpinned sorted by recent activity), upright pin icon inline with timestamp & quiet row `⋮`, avatar-corner unread dot, toggleable drag-to-reorder mode, live bot name/topic search, and draft previews.
 - **Chat screen:** Smooth Android slide navigation with system/browser Back support, relative/exact grouped timestamps, `✓`/`✓✓`/`✓✓✓` status ticks, typing indicator, **Stop** interruption, partial & full text copy, non-destructive clear/restore history, in-chat search with match stepping, and smart auto-scroll (`↓`).
 - **Composer & resilience:** Growing multiline textarea, paperclip any-file picker, adaptive Voice ↔ Send ↔ Stop action button, voice-to-text dictation + full-duplex voice overlay, per-bot draft preservation, focus & keyboard-dismiss controls, inline error/retry state, and offline/reconnect banner.
-- **Mobile & desktop responsive:** Framed Android preview with simulated OS status bar on desktop (`> 520px`); full-bleed native mobile layout (`<= 520px`) that hands the top bar cleanly back to the phone's real OS status bar.
+- **Mobile & desktop responsive (PWA-ready):** Framed Android preview with simulated OS status bar on desktop (`> 520px`); full-bleed standalone layout on phones (`<= 520px`) that hands the top bar cleanly back to the phone's real OS status bar and installs to your Home Screen / App Drawer without a browser URL bar.
 
 ---
 
-## Quick Start (Run Locally)
+## Try on Your Phone (Android / Pixel & iPhone)
+
+No app store or `.apk` needed—Lite Bots installs directly from the live HTTPS demo as a full-screen standalone web app:
+
+- **Android / Google Pixel (Chrome):**
+  1. Open **[https://hudsonwa.github.io/lite-bots/](https://hudsonwa.github.io/lite-bots/)** in Chrome.
+  2. Tap **`⋮`** → **Add to Home screen** → **Install** (or **Add**).
+  3. Launch **Lite Bots** from your Home Screen or App Drawer — runs full-screen with no browser bar, dark system bar, back-swipe navigation, and live microphone support over HTTPS.
+- **iPhone (Safari):**
+  1. Open **[https://hudsonwa.github.io/lite-bots/](https://hudsonwa.github.io/lite-bots/)** in Safari.
+  2. Tap the **Share** button (`↑`) → **Add to Home Screen** → **Add**.
+  3. Launch **Lite Bots** from your Home Screen — runs standalone with proper Dynamic Island / home-indicator safe areas.
+
+---
+
+## Quick Start (Run Locally or Self-Host)
 
 No build tools, Node modules, or server setup needed:
 
@@ -75,13 +90,14 @@ git clone https://github.com/hudsonwa/lite-bots.git
 cd lite-bots
 ```
 
-- **Option A — Direct file open:** Double-click `index.html` (or open it in any browser).
-- **Option B — Local HTTP server** *(recommended if testing browser microphone APIs on `localhost`)*:
+- **Desktop browser:** Double-click `index.html`, or run a local server (`localhost` enables browser microphone APIs):
 
 ```bash
 python3 -m http.server 8000
 # Open http://localhost:8000
 ```
+
+- **Testing your own modified copy on a phone:** Serve the folder over your local Wi-Fi or Tailscale (`python3 -m http.server 8000 --bind 0.0.0.0` and open `http://<your-computer-ip>:8000`), or fork this repo and enable **GitHub Pages** (`Settings → Pages → main / root`) for your own instant HTTPS installable link.
 
 ---
 
@@ -89,15 +105,16 @@ python3 -m http.server 8000
 
 ```text
 lite-bots/
-├── index.html   # Complete self-contained Lite Bots v1 prototype (HTML + CSS + vanilla JS)
-├── assets/      # Demo walkthrough GIF and screenshots
+├── index.html            # Complete self-contained Lite Bots v1 prototype (HTML + CSS + vanilla JS)
+├── manifest.webmanifest  # Standalone PWA manifest for Android & iOS Home Screen install
+├── assets/               # App icons (180/192/512px), demo walkthrough GIF, and screenshots
 ├── README.md
-├── LICENSE      # MIT License
+├── LICENSE               # MIT License
 └── .gitignore
 ```
 
 - **Zero external dependencies:** No CDNs, external scripts, web fonts, or third-party trackers.
-- **Zero network traffic enforced by CSP:** Ships with `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src blob: data:; base-uri 'none';" />`. *(If you explicitly grant microphone permission on HTTPS, speech recognition is handled by your browser's built-in Web Speech engine; the page itself still initiates zero network requests.)*
+- **Zero external network traffic enforced by CSP:** Ships with `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' blob: data:; manifest-src 'self'; base-uri 'none';" />`. *(If you explicitly grant microphone permission on HTTPS, speech recognition is handled by your browser's built-in Web Speech engine; the page itself makes no external requests.)*
 - **Local in-memory only:** All sample data, drafts, uploaded file previews (`blob:` URLs), and avatar edits stay strictly in local browser memory and clear on reload. Nothing is persisted or transmitted anywhere.
 - **Safe DOM rendering:** User input, topics, filenames, and search highlights are rendered with DOM text nodes (`textContent` / `createTextNode`), never raw user-supplied `innerHTML`.
 
