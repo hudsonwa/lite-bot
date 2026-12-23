@@ -155,18 +155,29 @@
       transform: translateX(0);
     }
 
-    #chat-screen {
+    #chat-screen,
+    #settings-screen {
       z-index: 2;
       transform: translateX(100%);
       pointer-events: none;
     }
 
-    .app-shell.chat-open #contacts-screen {
+    #settings-screen {
+      z-index: 3;
+    }
+
+    .app-shell.chat-open #contacts-screen,
+    .app-shell.settings-open #contacts-screen {
       transform: translateX(-22%);
       pointer-events: none;
     }
 
     .app-shell.chat-open #chat-screen {
+      transform: translateX(0);
+      pointer-events: auto;
+    }
+
+    .app-shell.settings-open #settings-screen {
       transform: translateX(0);
       pointer-events: auto;
     }
@@ -205,6 +216,11 @@
       padding-left: 4px;
       padding-right: 6px;
       gap: 4px;
+    }
+
+    .top-bar--left {
+      justify-content: flex-start;
+      gap: 6px;
     }
 
     .top-bar__title {
@@ -1571,6 +1587,258 @@
       background: var(--accent);
     }
 
+    /* Settings / Connection Screen */
+    .settings-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .settings-card {
+      background: var(--surface-elev);
+      border: 1px solid var(--divider);
+      border-radius: 16px;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .qr-header {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .qr-icon-box {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .qr-header__title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--ink);
+    }
+
+    .qr-header__sub {
+      margin: 3px 0 0;
+      font-size: 12.5px;
+      line-height: 1.4;
+      color: var(--ink-muted);
+    }
+
+    .btn--block {
+      width: 100%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 16px;
+    }
+
+    .qr-scanner {
+      background: #0d1016;
+      border: 1px solid #2b3547;
+      border-radius: 14px;
+      padding: 18px 14px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      text-align: center;
+    }
+
+    .qr-scanner[hidden] {
+      display: none;
+    }
+
+    .qr-frame {
+      position: relative;
+      width: 136px;
+      height: 136px;
+      border-radius: 14px;
+      background: radial-gradient(circle, rgba(91, 147, 240, 0.1) 0%, rgba(13, 16, 22, 0.9) 75%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(168, 199, 255, 0.5);
+    }
+
+    .qr-frame::before,
+    .qr-frame::after {
+      content: "";
+      position: absolute;
+      inset: 8px;
+      border-radius: 10px;
+      border: 2px dashed rgba(91, 147, 240, 0.55);
+    }
+
+    .qr-frame::after {
+      inset: auto 16px;
+      top: 50%;
+      height: 2px;
+      border: none;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    }
+
+    .qr-scanner__hint {
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+    }
+
+    .qr-scanner__actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .settings-group-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin-bottom: -6px;
+      padding-left: 2px;
+    }
+
+    .field__hint {
+      margin-top: 5px;
+      font-size: 11.5px;
+      color: var(--ink-muted);
+    }
+
+    .token-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .token-wrap .field__input {
+      padding-right: 40px;
+    }
+
+    .token-toggle {
+      position: absolute;
+      right: 4px;
+      width: 32px;
+      height: 32px;
+    }
+
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 4px;
+    }
+
+    .switch-row__title {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--ink);
+    }
+
+    .switch-row__sub {
+      font-size: 12px;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    .switch {
+      position: relative;
+      width: 44px;
+      height: 26px;
+      border-radius: 999px;
+      border: 1px solid #354155;
+      background: #222936;
+      cursor: pointer;
+      flex-shrink: 0;
+      padding: 0;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--ink-secondary);
+      transition: transform 140ms ease, background-color 140ms ease;
+    }
+
+    .switch[aria-checked="true"] {
+      background: var(--accent-strong);
+      border-color: var(--accent);
+    }
+
+    .switch[aria-checked="true"]::after {
+      transform: translateX(18px);
+      background: #ffffff;
+    }
+
+    .conn-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+      padding: 2px 2px;
+    }
+
+    .conn-status__dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #4ade80;
+      flex-shrink: 0;
+    }
+
+    .conn-status[data-state="error"] .conn-status__dot {
+      background: var(--danger);
+    }
+
+    .conn-status[data-state="testing"] .conn-status__dot {
+      background: #f5c84c;
+    }
+
+    .settings-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .settings-actions .btn {
+      flex: 1;
+    }
+
+    .settings-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 11.5px;
+      line-height: 1.4;
+      color: var(--ink-muted);
+      padding: 0 2px;
+    }
+
     /* Full Duplex Voice Mode Overlay */
     .voice-overlay {
       position: absolute;
@@ -1940,6 +2208,105 @@
               </svg>
             </button>
           </form>
+        </div>
+      </section>
+
+      <!-- Settings / Connection Screen -->
+      <section class="screen" id="settings-screen" aria-label="Connection settings" aria-hidden="true" inert>
+        <header class="top-bar top-bar--chat top-bar--left">
+          <button class="icon-btn" id="settings-back-btn" type="button" aria-label="Back to Lite Bot">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M19 12H5M12 19l-7-7 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <h2 class="top-bar__title" style="font-size:18px">Settings</h2>
+        </header>
+
+        <div class="settings-body">
+          <!-- Fast QR Pairing -->
+          <div class="settings-card">
+            <div class="qr-header">
+              <span class="qr-icon-box" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                  <rect x="3" y="3" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.9"/>
+                  <rect x="14" y="3" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.9"/>
+                  <rect x="3" y="14" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.9"/>
+                  <path d="M14 14h3v3h-3zM19 14h2v2M14 19h2v2M18 19h3v2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </span>
+              <div>
+                <h3 class="qr-header__title">Pair with QR code</h3>
+                <p class="qr-header__sub">Fastest setup — scan the pairing QR shown by <code>hermes-lite</code> on your computer.</p>
+              </div>
+            </div>
+            <button class="btn btn--primary btn--block" id="qr-scan-btn" type="button">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              Scan QR code
+            </button>
+            <div class="qr-scanner" id="qr-scanner" hidden>
+              <div class="qr-frame" aria-hidden="true">
+                <svg width="42" height="42" viewBox="0 0 24 24" fill="none">
+                  <rect x="3" y="3" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.6"/>
+                  <rect x="14" y="3" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.6"/>
+                  <rect x="3" y="14" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.6"/>
+                  <path d="M14 14h3v3h-3zM19 14h2v2M14 19h2v2M18 19h3v2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <div class="qr-scanner__hint">Point your camera at the <strong>hermes-lite</strong> pairing QR</div>
+              <div class="qr-scanner__actions">
+                <button class="btn btn--primary" id="qr-simulate-btn" type="button">Simulate scan</button>
+                <button class="btn btn--ghost" id="qr-cancel-btn" type="button">Cancel</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-group-label">Manual connection</div>
+
+          <form class="settings-card" id="settings-form" autocomplete="off" novalidate>
+            <div class="field" style="margin-bottom:0">
+              <label class="field__label" for="settings-url-input">Gateway URL</label>
+              <input class="field__input" id="settings-url-input" type="url" placeholder="https://your-host.tailnet.ts.net" />
+              <div class="field__hint">Tailscale MagicDNS name (recommended) or http://100.x.x.x:8649</div>
+            </div>
+
+            <div class="field" style="margin-bottom:0">
+              <label class="field__label" for="settings-token-input">Auth token</label>
+              <div class="token-wrap">
+                <input class="field__input" id="settings-token-input" type="password" placeholder="Paste Hermes gateway token" />
+                <button class="icon-btn icon-btn--muted token-toggle" id="settings-token-toggle" type="button" aria-label="Show token" title="Show token">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z" stroke="currentColor" stroke-width="1.8"/>
+                    <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="switch-row">
+              <div>
+                <div class="switch-row__title">Demo mode (sample data)</div>
+                <div class="switch-row__sub">Use local sample bots without a live backend</div>
+              </div>
+              <button class="switch" id="settings-demo-switch" type="button" role="switch" aria-checked="true" aria-label="Toggle demo mode"></button>
+            </div>
+
+            <div class="conn-status" id="settings-status" data-state="ok">
+              <span class="conn-status__dot" aria-hidden="true"></span>
+              <span id="settings-status-text">Demo mode active — using local sample data</span>
+            </div>
+
+            <div class="settings-actions">
+              <button class="btn btn--subtle" id="settings-test-btn" type="button">Test connection</button>
+              <button class="btn btn--primary" type="submit">Save</button>
+            </div>
+          </form>
+
+          <div class="settings-footer">
+            <span>Front-end prototype — connection checks are simulated. Do not enter real keys here.</span>
+            <button class="text-link-btn" id="settings-reset-btn" type="button">Reset</button>
+          </div>
         </div>
       </section>
 
@@ -2337,6 +2704,22 @@
     const editCancelBtn = document.getElementById("edit-cancel");
     const toastEl = document.getElementById("toast");
 
+    const settingsScreen = document.getElementById("settings-screen");
+    const settingsBackBtn = document.getElementById("settings-back-btn");
+    const qrScanBtn = document.getElementById("qr-scan-btn");
+    const qrScanner = document.getElementById("qr-scanner");
+    const qrSimulateBtn = document.getElementById("qr-simulate-btn");
+    const qrCancelBtn = document.getElementById("qr-cancel-btn");
+    const settingsForm = document.getElementById("settings-form");
+    const settingsUrlInput = document.getElementById("settings-url-input");
+    const settingsTokenInput = document.getElementById("settings-token-input");
+    const settingsTokenToggle = document.getElementById("settings-token-toggle");
+    const settingsDemoSwitch = document.getElementById("settings-demo-switch");
+    const settingsStatus = document.getElementById("settings-status");
+    const settingsStatusText = document.getElementById("settings-status-text");
+    const settingsTestBtn = document.getElementById("settings-test-btn");
+    const settingsResetBtn = document.getElementById("settings-reset-btn");
+
     const statusTimeEl = document.getElementById("status-time");
     const statusNetEl = document.getElementById("status-net");
     const statusWifiEl = document.getElementById("status-wifi");
@@ -2348,11 +2731,30 @@
     let pendingAttachment = null;
     let timeMode = "relative"; // "relative" | "absolute"
     let editingBotId = null;
+    let settingsOpen = false;
     let reorderMode = false;
     let simulatedOffline = false;
     let failNextMessage = false;
     let reconnecting = false;
     let toastTimer = null;
+    let settingsTestTimer = null;
+
+    const CONFIG_KEY = "lite-bot-prototype-config";
+    const appConfig = {
+      url: "",
+      token: "",
+      demoMode: true
+    };
+
+    try {
+      const raw = localStorage.getItem(CONFIG_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (typeof parsed.url === "string") appConfig.url = parsed.url;
+        if (typeof parsed.token === "string") appConfig.token = parsed.token;
+        if (typeof parsed.demoMode === "boolean") appConfig.demoMode = parsed.demoMode;
+      }
+    } catch (_) {}
 
     // Active response jobs & typing state per bot
     const typingBots = new Set();
@@ -2995,6 +3397,11 @@
 
     function openContactsMenu() {
       openMenuAt(contactsMenuBtn, [
+        {
+          label: "Settings",
+          meta: appConfig.demoMode ? "Demo" : "Paired",
+          onClick: () => openSettings(true)
+        },
         {
           label: "Drag to reorder",
           meta: reorderMode ? "On" : "Off",
@@ -4290,10 +4697,190 @@
       submitComposer();
     });
 
+    /* ---------- Settings / Connection Screen ---------- */
+
+    function setSettingsStatus(state, text) {
+      settingsStatus.dataset.state = state;
+      settingsStatusText.textContent = text;
+    }
+
+    function syncSettingsForm() {
+      settingsUrlInput.value = appConfig.url;
+      settingsTokenInput.value = appConfig.token;
+      settingsTokenInput.type = "password";
+      settingsTokenToggle.setAttribute("aria-label", "Show token");
+      settingsTokenToggle.title = "Show token";
+      settingsDemoSwitch.setAttribute("aria-checked", String(appConfig.demoMode));
+      qrScanner.hidden = true;
+      qrScanBtn.hidden = false;
+      if (isAppOffline()) {
+        setSettingsStatus("error", "Offline — can't reach gateway");
+      } else if (appConfig.demoMode) {
+        setSettingsStatus("ok", "Demo mode active — using local sample data");
+      } else if (appConfig.url) {
+        setSettingsStatus("ok", `Ready · ${appConfig.url} (simulated)`);
+      } else {
+        setSettingsStatus("error", "No gateway URL configured yet");
+      }
+    }
+
+    function openSettings(pushHistory) {
+      closeMenu();
+      closeEditModal();
+      if (botSearchOpen) toggleBotSearch(false);
+      if (reorderMode) setReorderMode(false);
+      if (activeBotId) closeChat(true);
+
+      settingsOpen = true;
+      syncSettingsForm();
+      appShell.classList.add("settings-open");
+      contactsScreen.setAttribute("aria-hidden", "true");
+      contactsScreen.inert = true;
+      settingsScreen.setAttribute("aria-hidden", "false");
+      settingsScreen.inert = false;
+
+      if (pushHistory) {
+        try { history.pushState({ settings: true }, "", "#settings"); } catch (_) {}
+      }
+    }
+
+    function closeSettings(fromPopState) {
+      if (!settingsOpen) return;
+      clearTimeout(settingsTestTimer);
+      settingsOpen = false;
+      qrScanner.hidden = true;
+      qrScanBtn.hidden = false;
+      appShell.classList.remove("settings-open");
+      contactsScreen.setAttribute("aria-hidden", "false");
+      contactsScreen.inert = false;
+      settingsScreen.setAttribute("aria-hidden", "true");
+      settingsScreen.inert = true;
+
+      if (!fromPopState && location.hash === "#settings") {
+        try {
+          if (history.state && history.state.settings) history.back();
+          else history.replaceState(null, "", location.pathname + location.search);
+        } catch (_) {}
+      }
+    }
+
+    function runSimulatedConnectionTest() {
+      clearTimeout(settingsTestTimer);
+      const urlVal = settingsUrlInput.value.trim();
+      const demo = settingsDemoSwitch.getAttribute("aria-checked") === "true";
+
+      if (isAppOffline()) {
+        setSettingsStatus("error", "Offline — check Tailscale or network");
+        return;
+      }
+      if (demo && !urlVal) {
+        setSettingsStatus("ok", "Demo mode active — local sample data ready");
+        showToast("Demo mode OK");
+        return;
+      }
+      if (!/^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(urlVal)) {
+        setSettingsStatus("error", "Enter a valid http:// or https:// URL");
+        return;
+      }
+
+      setSettingsStatus("testing", "Testing connection…");
+      settingsTestTimer = setTimeout(() => {
+        if (!settingsOpen) return;
+        if (isAppOffline()) {
+          setSettingsStatus("error", "Offline — couldn't reach gateway");
+        } else {
+          setSettingsStatus("ok", "Connected · 18 ms (simulated)");
+          showToast("Connection OK (simulated)");
+        }
+      }, 420);
+    }
+
+    settingsBackBtn.addEventListener("click", () => closeSettings(false));
+
+    qrScanBtn.addEventListener("click", () => {
+      qrScanner.hidden = false;
+      qrScanBtn.hidden = true;
+    });
+
+    qrCancelBtn.addEventListener("click", () => {
+      qrScanner.hidden = true;
+      qrScanBtn.hidden = false;
+    });
+
+    qrSimulateBtn.addEventListener("click", () => {
+      settingsUrlInput.value = "https://my-mac.tailnet.ts.net";
+      settingsTokenInput.value = "hl_demo_9f2a8c4e1b7d";
+      settingsDemoSwitch.setAttribute("aria-checked", "false");
+      qrScanner.hidden = true;
+      qrScanBtn.hidden = false;
+      showToast("QR scanned (simulated)");
+      runSimulatedConnectionTest();
+    });
+
+    settingsTokenToggle.addEventListener("click", () => {
+      const showing = settingsTokenInput.type === "text";
+      settingsTokenInput.type = showing ? "password" : "text";
+      const label = showing ? "Show token" : "Hide token";
+      settingsTokenToggle.setAttribute("aria-label", label);
+      settingsTokenToggle.title = label;
+    });
+
+    settingsDemoSwitch.addEventListener("click", () => {
+      const next = settingsDemoSwitch.getAttribute("aria-checked") !== "true";
+      settingsDemoSwitch.setAttribute("aria-checked", String(next));
+      if (next) {
+        setSettingsStatus("ok", "Demo mode active — using local sample data");
+      } else if (settingsUrlInput.value.trim()) {
+        setSettingsStatus("ok", `Ready · ${settingsUrlInput.value.trim()} (simulated)`);
+      } else {
+        setSettingsStatus("error", "Scan a QR code or enter a Gateway URL");
+      }
+    });
+
+    settingsTestBtn.addEventListener("click", runSimulatedConnectionTest);
+
+    settingsForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const urlVal = settingsUrlInput.value.trim();
+      const demo = settingsDemoSwitch.getAttribute("aria-checked") === "true";
+      if (!demo && !/^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(urlVal)) {
+        setSettingsStatus("error", "Enter a valid http:// or https:// URL (or enable Demo mode)");
+        settingsUrlInput.focus();
+        return;
+      }
+      appConfig.url = urlVal;
+      appConfig.token = settingsTokenInput.value.trim();
+      appConfig.demoMode = demo;
+      try {
+        localStorage.setItem(CONFIG_KEY, JSON.stringify(appConfig));
+      } catch (_) {}
+      setSettingsStatus(
+        "ok",
+        demo ? "Saved · Demo mode active" : `Saved · ${urlVal} (simulated)`
+      );
+      showToast("Settings saved");
+    });
+
+    settingsResetBtn.addEventListener("click", () => {
+      appConfig.url = "";
+      appConfig.token = "";
+      appConfig.demoMode = true;
+      try { localStorage.removeItem(CONFIG_KEY); } catch (_) {}
+      syncSettingsForm();
+      showToast("Settings reset");
+    });
+
     window.addEventListener("popstate", () => {
       const hashId = location.hash.replace(/^#/, "");
-      if (hashId && getBot(hashId)) openChat(hashId, false);
-      else closeChat(true);
+      if (hashId === "settings") {
+        openSettings(false);
+      } else if (hashId && getBot(hashId)) {
+        if (settingsOpen) closeSettings(true);
+        openChat(hashId, false);
+      } else {
+        if (settingsOpen) closeSettings(true);
+        closeChat(true);
+      }
     });
 
     document.addEventListener("keydown", (event) => {
@@ -4301,6 +4888,14 @@
       if (!editModal.hidden) return closeEditModal();
       if (!menuPopover.hidden) return closeMenu();
       if (duplexActive) return stopDuplexVoice();
+      if (settingsOpen) {
+        if (!qrScanner.hidden) {
+          qrScanner.hidden = true;
+          qrScanBtn.hidden = false;
+          return;
+        }
+        return closeSettings(false);
+      }
       if (searchOpen) return toggleSearch(false);
       if (activeBotId) return closeChat(false);
       if (botSearchOpen) return toggleBotSearch(false);
@@ -4316,7 +4911,9 @@
 
     renderContacts();
     const initialId = location.hash.replace(/^#/, "");
-    if (initialId && getBot(initialId)) {
+    if (initialId === "settings") {
+      openSettings(false);
+    } else if (initialId && getBot(initialId)) {
       openChat(initialId, false);
     }
   </script>

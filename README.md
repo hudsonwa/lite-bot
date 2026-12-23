@@ -31,9 +31,9 @@ The goal of both `hermes-lite` and `lite-bot` is straightforward:
 
 ### Screens at a Glance
 
-| Bot List | Active Chat & Stop | Edit Bot & Avatar | Full Duplex Voice |
-| :---: | :---: | :---: | :---: |
-| <img src="assets/bots-list.png" alt="Lite Bot main screen showing pinned and recent bots, avatar unread dots, and search" width="200" /> | <img src="assets/chat-active.png" alt="Chat screen with bubbles, status ticks, typing indicator, Stop button, and composer" width="200" /> | <img src="assets/edit-bot.png" alt="Edit bot modal with avatar colour presets, custom colour wheel, image upload, and topic editor" width="200" /> | <img src="assets/voice-mode.png" alt="Full duplex voice conversation overlay" width="200" /> |
+| Bot List | Active Chat & Stop | Edit Bot & Avatar | Full Duplex Voice | Settings & QR Pair |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="assets/bots-list.png" alt="Lite Bot main screen showing pinned and recent bots, avatar unread dots, and search" width="160" /> | <img src="assets/chat-active.png" alt="Chat screen with bubbles, status ticks, typing indicator, Stop button, and composer" width="160" /> | <img src="assets/edit-bot.png" alt="Edit bot modal with avatar colour presets, custom colour wheel, image upload, and topic editor" width="160" /> | <img src="assets/voice-mode.png" alt="Full duplex voice conversation overlay" width="160" /> | <img src="assets/settings.png" alt="Settings screen with QR code pairing, manual Tailscale gateway URL, token, and demo mode toggle" width="160" /> |
 
 ---
 
@@ -54,6 +54,7 @@ Open the **[live demo](https://hudsonwa.github.io/lite-bot/)** (or open `index.h
    - Scroll up in chat to test smart auto-scroll + the floating `↓` jump button, or tap the floating keyboard-dismiss button (or empty chat area) while typing.
    - Use Chat `⋮` to toggle **Timestamps** (`Relative` / `Exact`), **Clear chat view** / **Restore chat history**, **Simulate offline** (with **Reconnect** banner), or **Fail next send** (with inline **Retry**).
    - Select any substring inside a message bubble to use the floating **Copy selected text** pill, or tap **Copy** on any message.
+8. **Preview connection & QR pairing:** Tap main `⋮` → **Settings** to test **Pair with QR code** (**Scan QR code** → **Simulate scan**), manual Tailscale Gateway URL + masked token, **Demo mode**, simulated **Test connection**, and **Save / Reset**.
 
 ---
 
@@ -62,6 +63,7 @@ Open the **[live demo](https://hudsonwa.github.io/lite-bot/)** (or open `index.h
 - **Main screen:** 9 sample bots (33 preloaded messages), Pinned & Recent sections (unpinned sorted by recent activity), upright pin icon inline with timestamp & quiet row `⋮`, avatar-corner unread dot, toggleable drag-to-reorder mode, live bot name/topic search, and draft previews.
 - **Chat screen:** Smooth Android slide navigation with system/browser Back support, relative/exact grouped timestamps, `✓`/`✓✓`/`✓✓✓` status ticks, typing indicator, **Stop** interruption, partial & full text copy, non-destructive clear/restore history, in-chat search with match stepping, and smart auto-scroll (`↓`).
 - **Composer & resilience:** Growing multiline textarea, paperclip any-file picker, adaptive Voice ↔ Send ↔ Stop action button, voice-to-text dictation + full-duplex voice overlay, per-bot draft preservation, focus & keyboard-dismiss controls, inline error/retry state, and offline/reconnect banner.
+- **Settings & pairing (prototype):** Accessible from main `⋮` → **Settings** with **Pair with QR code** (viewfinder + simulated scan), manual Tailscale Gateway URL & masked Auth token with show/hide toggle, Demo mode switch, simulated **Test connection**, and Save/Reset.
 - **Mobile & desktop responsive (PWA-ready):** Framed Android preview with simulated OS status bar on desktop (`> 520px`); full-bleed standalone layout on phones (`<= 520px`) that hands the top bar cleanly back to the phone's real OS status bar and installs to your Home Screen / App Drawer without a browser URL bar.
 
 ---
@@ -115,7 +117,7 @@ lite-bot/
 
 - **Zero external dependencies:** No CDNs, external scripts, web fonts, or third-party trackers.
 - **Zero external network traffic enforced by CSP:** Ships with `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' blob: data:; manifest-src 'self'; base-uri 'none';" />`. *(If you explicitly grant microphone permission on HTTPS, speech recognition is handled by your browser's built-in Web Speech engine; the page itself makes no external requests.)*
-- **Local in-memory only:** All sample data, drafts, uploaded file previews (`blob:` URLs), and avatar edits stay strictly in local browser memory and clear on reload. Nothing is persisted or transmitted anywhere.
+- **Local-only prototype state:** All sample conversations, drafts, uploaded file previews (`blob:` URLs), and avatar edits stay strictly in local browser memory and clear on reload. Clicking **Save** in Settings stores only the prototype connection form in `localStorage` (cleared via **Reset**); do not enter real production tokens in the browser prototype. Nothing is transmitted anywhere.
 - **Safe DOM rendering:** User input, topics, filenames, and search highlights are rendered with DOM text nodes (`textContent` / `createTextNode`), never raw user-supplied `innerHTML`.
 
 ---
