@@ -1,0 +1,4317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#171b22" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src blob: data:; base-uri 'none';" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%231d3152'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='sans-serif' font-size='13' font-weight='700' fill='%23a8c7ff'%3ELB%3C/text%3E%3C/svg%3E" />
+  <title>Lite Bots — Android Front-End Prototype</title>
+  <style>
+    :root {
+      --backdrop: #0b0e13;
+      --surface: #11141a;
+      --surface-bar: #171b22;
+      --surface-elev: #1b2029;
+      --surface-input: #1d232d;
+      --surface-hover: #181d26;
+      --surface-pressed: #222936;
+      --bot-bubble: #1d232e;
+      --user-bubble: #2e5fa8;
+      --user-text: #f6f9ff;
+      --ink: #e8edf5;
+      --ink-secondary: #bcc6d6;
+      --ink-muted: #8c98aa;
+      --status-ink: #d9e1ee;
+      --divider: #232a35;
+      --accent: #5b93f0;
+      --accent-strong: #3a73d4;
+      --accent-soft: rgba(91, 147, 240, 0.16);
+      --danger: #e05a5a;
+      --mark-bg: rgba(245, 200, 76, 0.28);
+      --mark-active: rgba(245, 200, 76, 0.62);
+      --font: Roboto, "Noto Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      height: 100%;
+      font-family: var(--font);
+      background: var(--backdrop);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .app-shell {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      max-width: 412px;
+      height: min(844px, calc(100dvh - 32px));
+      background: var(--surface);
+      border-radius: 26px;
+      border: 1px solid #252c38;
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+    }
+
+    /* Android OS Status Bar (desktop preview frame; hidden on native phones <= 520px) */
+    .os-status-bar {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 32px;
+      padding: 4px 16px 0;
+      background: var(--surface-bar);
+      color: var(--status-ink);
+      font-size: 13px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      user-select: none;
+    }
+
+    .os-status-bar__icons {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .os-status-bar__net {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      opacity: 0.9;
+    }
+
+    .os-status-bar__battery {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11.5px;
+      font-weight: 500;
+    }
+
+    .os-status-bar__icon {
+      display: block;
+      flex-shrink: 0;
+    }
+
+    .app-viewport {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    @media (max-width: 520px) {
+      body {
+        background: var(--surface);
+      }
+      .app-shell {
+        max-width: none;
+        height: 100dvh;
+        border-radius: 0;
+        border: none;
+        box-shadow: none;
+      }
+      .os-status-bar {
+        display: none;
+      }
+    }
+
+    .screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--surface);
+      transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
+      will-change: transform;
+    }
+
+    #contacts-screen {
+      z-index: 1;
+      transform: translateX(0);
+    }
+
+    #chat-screen {
+      z-index: 2;
+      transform: translateX(100%);
+      pointer-events: none;
+    }
+
+    .app-shell.chat-open #contacts-screen {
+      transform: translateX(-22%);
+      pointer-events: none;
+    }
+
+    .app-shell.chat-open #chat-screen {
+      transform: translateX(0);
+      pointer-events: auto;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .screen {
+        transition: none;
+      }
+      .typing-dot,
+      .icon-btn--recording,
+      .voice-orb::before {
+        animation: none;
+      }
+    }
+
+    /* Top App Bar (Material 3 Dark) */
+    .top-bar {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 56px;
+      padding: calc(8px + env(safe-area-inset-top)) 4px 10px 16px;
+      background: var(--surface-bar);
+      border-bottom: 1px solid var(--divider);
+    }
+
+    @media (min-width: 521px) {
+      .top-bar {
+        padding-top: 8px;
+      }
+    }
+
+    .top-bar--chat {
+      padding-left: 4px;
+      padding-right: 6px;
+      gap: 4px;
+    }
+
+    .top-bar__title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+    }
+
+    .top-bar__actions {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--ink);
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      padding: 0;
+      transition: background-color 120ms ease, color 120ms ease;
+    }
+
+    .icon-btn:hover {
+      background: var(--surface-hover);
+    }
+
+    .icon-btn:active {
+      background: var(--surface-pressed);
+    }
+
+    .icon-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+
+    .icon-btn--muted {
+      color: var(--ink-muted);
+    }
+
+    .icon-btn--muted:hover,
+    .icon-btn--muted:active {
+      color: var(--ink);
+    }
+
+    .icon-btn--recording {
+      color: var(--danger);
+      background: rgba(224, 90, 90, 0.16);
+      animation: pulse-mic 1.2s ease-in-out infinite;
+    }
+
+    @keyframes pulse-mic {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(224, 90, 90, 0.35); }
+      50% { box-shadow: 0 0 0 6px rgba(224, 90, 90, 0); }
+    }
+
+    /* Contacts list + Sections */
+    .contact-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px 0 calc(16px + env(safe-area-inset-bottom));
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .section-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px 6px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      user-select: none;
+    }
+
+    .section-label__hint {
+      font-weight: 400;
+      letter-spacing: 0;
+      text-transform: none;
+      opacity: 0.75;
+    }
+
+    .contact-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .contact-item {
+      position: relative;
+      display: flex;
+      align-items: center;
+      border-bottom: 1px solid var(--divider);
+      background: var(--surface);
+      transition: background-color 120ms ease, opacity 120ms ease;
+    }
+
+    .contact-item:last-child {
+      border-bottom: none;
+    }
+
+    .contact-item:hover {
+      background: var(--surface-hover);
+    }
+
+    .contact-item.is-dragging {
+      opacity: 0.45;
+      background: var(--surface-pressed);
+    }
+
+    .contact-item.drop-before::before,
+    .contact-item.drop-after::after {
+      content: "";
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      height: 2px;
+      background: var(--accent);
+      border-radius: 2px;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    .contact-item.drop-before::before { top: -1px; }
+    .contact-item.drop-after::after { bottom: -1px; }
+
+    .contact-main {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      padding: 13px 16px;
+      cursor: pointer;
+    }
+
+    .app-shell.is-reordering .contact-main {
+      padding-right: 6px;
+    }
+
+    .contact-main:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+
+    .contact-controls {
+      display: none;
+      align-items: center;
+      padding-right: 6px;
+      flex-shrink: 0;
+    }
+
+    .app-shell.is-reordering .contact-controls {
+      display: flex;
+    }
+
+    .drag-handle {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      width: 34px;
+      height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      touch-action: none;
+      padding: 0;
+      border-radius: 8px;
+    }
+
+    .app-shell.is-reordering .row-menu-btn {
+      display: none;
+    }
+
+    .drag-handle:hover {
+      color: var(--ink);
+    }
+
+    .drag-handle:active {
+      cursor: grabbing;
+      color: var(--accent);
+    }
+
+    .row-menu-btn {
+      width: 24px;
+      height: 24px;
+      margin-left: 4px;
+      margin-right: -6px;
+      color: var(--ink-muted);
+      opacity: 0.6;
+    }
+
+    .row-menu-btn:hover {
+      opacity: 1;
+    }
+
+    .avatar-wrap {
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .avatar {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      flex-shrink: 0;
+      user-select: none;
+      overflow: hidden;
+    }
+
+    .avatar__img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .avatar--md {
+      width: 56px;
+      height: 56px;
+      font-size: 19px;
+    }
+
+    .avatar--sm {
+      width: 36px;
+      height: 36px;
+      font-size: 12.5px;
+    }
+
+    .avatar--lg {
+      width: 78px;
+      height: 78px;
+      font-size: 26px;
+    }
+
+    .contact-body {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .contact-row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .contact-name-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .contact-name {
+      font-size: 15.5px;
+      font-weight: 500;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .contact-item.is-unread .contact-name {
+      font-weight: 600;
+      color: #ffffff;
+    }
+
+    .pin-glyph {
+      color: var(--ink-muted);
+      flex-shrink: 0;
+      opacity: 0.85;
+    }
+
+    .contact-meta-right {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .contact-time {
+      font-size: 12px;
+      line-height: 1;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .contact-item.is-unread .contact-time {
+      color: var(--accent);
+      font-weight: 500;
+    }
+
+    /* Unread dot on top-right corner of avatar */
+    .unread-dot {
+      position: absolute;
+      top: -1px;
+      right: -1px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2.5px solid var(--surface);
+      display: none;
+      transition: border-color 120ms ease;
+    }
+
+    .contact-item:hover .unread-dot {
+      border-color: var(--surface-hover);
+    }
+
+    .contact-item.is-unread .unread-dot {
+      display: block;
+    }
+
+    .contact-topic {
+      margin-top: 3px;
+      font-size: 13.5px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .contact-item.is-unread .contact-topic {
+      color: var(--ink-secondary);
+    }
+
+    .draft-tag {
+      color: var(--accent);
+      font-weight: 500;
+      margin-right: 4px;
+    }
+
+    /* Drag ghost */
+    .drag-ghost {
+      position: fixed;
+      z-index: 90;
+      pointer-events: none;
+      background: var(--surface-elev);
+      border: 1px solid var(--accent);
+      border-radius: 14px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+      opacity: 0.94;
+      transform: scale(1.01);
+      overflow: hidden;
+    }
+
+    .drag-ghost .row-menu-btn {
+      display: none;
+    }
+
+    .drag-ghost .contact-controls {
+      display: flex;
+    }
+
+    /* Chat Header Identity (clickable to edit subtitle/topic) */
+    .chat-peer {
+      appearance: none;
+      border: none;
+      background: transparent;
+      text-align: left;
+      font: inherit;
+      color: inherit;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+      padding: 4px 6px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background-color 120ms ease;
+    }
+
+    .chat-peer:hover {
+      background: var(--surface-hover);
+    }
+
+    .chat-peer__meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .chat-peer__name {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 500;
+      line-height: 1.2;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .chat-peer__status {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .chat-peer__status.is-typing {
+      color: var(--accent);
+    }
+
+    .text-link-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--accent);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+
+    .text-link-btn:hover {
+      background: var(--accent-soft);
+    }
+
+    /* In-chat Search Bar */
+    .search-bar {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 10px 7px 14px;
+      background: var(--surface-bar);
+      border-bottom: 1px solid var(--divider);
+    }
+
+    .search-bar[hidden] {
+      display: none;
+    }
+
+    .search-bar__input {
+      flex: 1;
+      min-width: 0;
+      height: 34px;
+      padding: 0 12px;
+      border: 1px solid var(--divider);
+      border-radius: 17px;
+      background: var(--surface-input);
+      color: var(--ink);
+      font: inherit;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .search-bar__input:focus {
+      border-color: var(--accent);
+    }
+
+    .search-bar__count {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      padding: 0 2px;
+    }
+
+    .search-bar .icon-btn {
+      width: 32px;
+      height: 32px;
+    }
+
+    /* Hidden History Restore Banner */
+    .history-banner {
+      align-self: center;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 12px;
+      margin-bottom: 6px;
+      border-radius: 999px;
+      background: var(--surface-elev);
+      border: 1px solid var(--divider);
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    /* Chat Messages */
+    .message-area {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .message-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 14px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .empty-view-note {
+      margin: auto;
+      text-align: center;
+      color: var(--ink-muted);
+      font-size: 13.5px;
+      padding: 24px 16px;
+    }
+
+    .msg-row {
+      display: flex;
+      flex-direction: column;
+      max-width: 84%;
+    }
+
+    .msg-row--bot {
+      align-self: flex-start;
+      align-items: flex-start;
+    }
+
+    .msg-row--user {
+      align-self: flex-end;
+      align-items: flex-end;
+    }
+
+    .bubble {
+      padding: 10px 14px;
+      font-size: 15px;
+      line-height: 1.45;
+      border-radius: 18px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      user-select: text;
+      -webkit-user-select: text;
+      cursor: text;
+    }
+
+    .bubble::selection,
+    .bubble *::selection {
+      background: rgba(145, 190, 255, 0.35);
+    }
+
+    .bubble--has-image {
+      padding: 6px;
+    }
+
+    .bubble__img {
+      display: block;
+      max-width: 240px;
+      max-height: 240px;
+      width: 100%;
+      height: auto;
+      border-radius: 13px;
+      object-fit: cover;
+      background: #0d1016;
+      user-select: none;
+    }
+
+    .bubble__caption {
+      padding: 8px 8px 4px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .bubble mark,
+    .contact-name mark,
+    .contact-topic mark {
+      background: var(--mark-bg);
+      color: inherit;
+      border-radius: 3px;
+      padding: 0 1px;
+    }
+
+    .bubble mark.is-current {
+      background: var(--mark-active);
+      color: #ffffff;
+      outline: 1px solid #f5c84c;
+    }
+
+    /* Offline / Reconnect Banner */
+    .offline-banner {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 14px;
+      background: rgba(224, 90, 90, 0.14);
+      border-bottom: 1px solid rgba(224, 90, 90, 0.28);
+      font-size: 12.5px;
+      color: #f3b0b0;
+    }
+
+    .offline-banner[hidden] {
+      display: none;
+    }
+
+    .offline-banner__left {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .offline-banner__dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--danger);
+      flex-shrink: 0;
+    }
+
+    .msg-row--system {
+      align-self: center;
+      align-items: center;
+      max-width: 90%;
+    }
+
+    .system-note {
+      font-size: 12px;
+      color: var(--ink-muted);
+      background: var(--surface-elev);
+      border: 1px solid var(--divider);
+      border-radius: 999px;
+      padding: 4px 12px;
+    }
+
+    .msg-row--bot .bubble {
+      background: var(--bot-bubble);
+      color: var(--ink);
+      border-bottom-left-radius: 6px;
+    }
+
+    .msg-row--user .bubble {
+      background: var(--user-bubble);
+      color: var(--user-text);
+      border-bottom-right-radius: 6px;
+    }
+
+    .msg-row--user .bubble--failed {
+      background: #2b2430;
+      border: 1px solid rgba(224, 90, 90, 0.55);
+      color: #f5d8d8;
+    }
+
+    .file-chip {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 8px 11px;
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.22);
+      color: inherit;
+      text-decoration: none;
+      max-width: 240px;
+      user-select: none;
+    }
+
+    .file-chip:hover {
+      background: rgba(0, 0, 0, 0.34);
+    }
+
+    .file-chip__icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.12);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .file-chip__meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .file-chip__name {
+      font-size: 13.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .file-chip__size {
+      font-size: 11px;
+      opacity: 0.78;
+      margin-top: 1px;
+    }
+
+    .msg-error {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #f08a8a;
+      font-size: 11.5px;
+    }
+
+    .msg-retry-btn {
+      appearance: none;
+      border: none;
+      background: rgba(224, 90, 90, 0.16);
+      color: #ffadad;
+      font: inherit;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 2px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .msg-retry-btn:hover {
+      background: rgba(224, 90, 90, 0.28);
+    }
+
+    .msg-meta {
+      margin-top: 4px;
+      padding: 0 3px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+      user-select: none;
+    }
+
+    .msg-copy-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      font: inherit;
+      font-size: 11px;
+      padding: 1px 4px;
+      border-radius: 4px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      opacity: 0.78;
+    }
+
+    .msg-copy-btn:hover {
+      opacity: 1;
+      color: var(--ink);
+      background: var(--surface-hover);
+    }
+
+    /* Status Ticks: 1 = sent, 2 = read, 3 = responded */
+    .ticks {
+      display: inline-flex;
+      align-items: center;
+      line-height: 1;
+    }
+
+    .ticks--1 { color: var(--ink-muted); }
+    .ticks--2 { color: #8cb8ff; }
+    .ticks--3 { color: #6ee7b7; }
+
+    /* Typing Indicator */
+    .typing-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      align-self: flex-start;
+    }
+
+    .typing-bubble {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 11px 14px;
+      background: var(--bot-bubble);
+      border-radius: 18px;
+      border-bottom-left-radius: 6px;
+    }
+
+    .typing-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--ink-muted);
+      animation: typing-bounce 1.2s ease-in-out infinite;
+    }
+
+    .typing-dot:nth-child(2) { animation-delay: 0.16s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.32s; }
+
+    @keyframes typing-bounce {
+      0%, 60%, 100% { transform: translateY(0); opacity: 0.45; }
+      30% { transform: translateY(-4px); opacity: 1; }
+    }
+
+    .typing-label {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+    }
+
+    .stop-inline-btn {
+      appearance: none;
+      border: 1px solid #394458;
+      background: var(--surface-elev);
+      color: var(--ink-secondary);
+      font: inherit;
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 3px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .stop-inline-btn:hover {
+      background: var(--surface-pressed);
+      color: var(--ink);
+    }
+
+    .stop-inline-btn__sq {
+      width: 7px;
+      height: 7px;
+      border-radius: 1.5px;
+      background: var(--danger);
+    }
+
+    /* Floating controls over bottom of message list */
+    .scroll-bottom-btn,
+    .dismiss-kbd-btn {
+      position: absolute;
+      right: 14px;
+      z-index: 14;
+      appearance: none;
+      border: 1px solid #303a4c;
+      background: #1c222e;
+      color: var(--ink-secondary);
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+
+    .scroll-bottom-btn {
+      bottom: 12px;
+    }
+
+    .dismiss-kbd-btn {
+      bottom: 12px;
+      right: 14px;
+    }
+
+    .scroll-bottom-btn:not([hidden]) + .dismiss-kbd-btn {
+      bottom: 56px;
+    }
+
+    .scroll-bottom-btn[hidden],
+    .dismiss-kbd-btn[hidden] {
+      display: none;
+    }
+
+    .scroll-bottom-btn:hover,
+    .dismiss-kbd-btn:hover {
+      background: #252e3f;
+      color: var(--ink);
+    }
+
+    .scroll-bottom-btn__dot {
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      display: none;
+    }
+
+    .scroll-bottom-btn.has-new .scroll-bottom-btn__dot {
+      display: block;
+    }
+
+    /* Floating partial selection copy pill */
+    .selection-pill {
+      position: absolute;
+      left: 50%;
+      bottom: 10px;
+      transform: translateX(-50%);
+      z-index: 15;
+      appearance: none;
+      border: 1px solid #354258;
+      background: #1f2735;
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .selection-pill[hidden] {
+      display: none;
+    }
+
+    .selection-pill:hover {
+      background: #273144;
+    }
+
+    /* Bottom Composer + Image Preview + Voice-to-Text */
+    .composer-wrap {
+      flex-shrink: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--divider);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    .dictation-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 14px 0;
+      font-size: 12px;
+      color: var(--danger);
+    }
+
+    .dictation-banner[hidden] {
+      display: none;
+    }
+
+    .attachment-preview {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px 2px;
+    }
+
+    .attachment-preview[hidden] {
+      display: none;
+    }
+
+    .attachment-preview__thumb {
+      width: 48px;
+      height: 48px;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 1px solid var(--divider);
+      background: #0d1016;
+      flex-shrink: 0;
+    }
+
+    .attachment-preview__thumb[hidden] {
+      display: none;
+    }
+
+    .attachment-preview__file-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      border: 1px solid var(--divider);
+      background: var(--surface-elev);
+      color: var(--ink-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .attachment-preview__file-icon[hidden] {
+      display: none;
+    }
+
+    .attachment-preview__meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .attachment-preview__name {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .attachment-preview__hint {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    .attachment-preview__remove {
+      width: 32px;
+      height: 32px;
+    }
+
+    .composer {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      padding: 10px 12px 10px 8px;
+    }
+
+    .composer__pill {
+      flex: 1;
+      min-width: 0;
+      min-height: 46px;
+      display: flex;
+      align-items: flex-end;
+      gap: 4px;
+      padding: 0 5px 0 16px;
+      border: 1px solid transparent;
+      border-radius: 23px;
+      background: var(--surface-input);
+      transition: border-color 120ms ease, background-color 120ms ease;
+    }
+
+    .composer__pill:focus-within {
+      background: #1f2633;
+      border-color: #4f88e8;
+    }
+
+    .composer__input {
+      flex: 1;
+      min-width: 0;
+      min-height: 44px;
+      max-height: 132px;
+      padding: 11px 0;
+      border: none;
+      background: transparent;
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 16px;
+      line-height: 22px;
+      outline: none;
+      resize: none;
+      overflow-y: hidden;
+    }
+
+    .composer__input::placeholder {
+      color: var(--ink-muted);
+    }
+
+    .composer__mic {
+      width: 36px;
+      height: 36px;
+      margin-bottom: 4px;
+    }
+
+    .composer__attach {
+      margin-bottom: 3px;
+    }
+
+    .action-btn {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      border: none;
+      background: #427ee0;
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      padding: 0;
+      transition: background-color 120ms ease, transform 80ms ease;
+    }
+
+    .action-btn:hover {
+      background: #5089e8;
+    }
+
+    .action-btn[data-mode="stop"] {
+      background: #2a3342;
+      border: 1px solid #49576e;
+    }
+
+    .action-btn[data-mode="stop"]:hover {
+      background: #354053;
+    }
+
+    .action-btn:active {
+      transform: scale(0.95);
+    }
+
+    .action-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .action-icon {
+      display: none;
+    }
+
+    .action-btn[data-mode="voice"] .action-icon--voice {
+      display: block;
+    }
+
+    .action-btn[data-mode="send"] .action-icon--send {
+      display: block;
+    }
+
+    .action-btn[data-mode="stop"] .action-icon--stop {
+      display: block;
+    }
+
+    /* Dropdown Menu */
+    .menu-popover {
+      position: absolute;
+      z-index: 40;
+      min-width: 196px;
+      background: #1d232f;
+      border: 1px solid #2f3848;
+      border-radius: 14px;
+      padding: 6px;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55);
+    }
+
+    .menu-popover[hidden] {
+      display: none;
+    }
+
+    .menu-item {
+      width: 100%;
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--ink);
+      text-align: left;
+      font: inherit;
+      font-size: 13.5px;
+      padding: 9px 11px;
+      border-radius: 9px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .menu-item:hover {
+      background: #273041;
+    }
+
+    .menu-item__meta {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+    }
+
+    /* Modal Sheet for Editing Session Topic & Bot Subtitle */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 50;
+      background: rgba(6, 8, 12, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .modal-backdrop[hidden] {
+      display: none;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 340px;
+      background: var(--surface-elev);
+      border: 1px solid #2d3646;
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+    }
+
+    .modal-card__title {
+      margin: 0 0 14px;
+      font-size: 16.5px;
+      font-weight: 500;
+      color: var(--ink);
+    }
+
+    .field {
+      margin-bottom: 12px;
+    }
+
+    .field__label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-muted);
+      margin-bottom: 5px;
+    }
+
+    .field__input {
+      width: 100%;
+      height: 40px;
+      padding: 0 12px;
+      border: 1px solid var(--divider);
+      border-radius: 10px;
+      background: var(--surface-input);
+      color: var(--ink);
+      font: inherit;
+      font-size: 14.5px;
+      outline: none;
+    }
+
+    .field__input:focus {
+      border-color: var(--accent);
+    }
+
+    .avatar-editor {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .avatar-editor__actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .btn--subtle {
+      background: var(--surface-input);
+      border: 1px solid var(--divider);
+      color: var(--ink);
+      padding: 6px 12px;
+      font-size: 12.5px;
+    }
+
+    .btn--subtle:hover {
+      background: var(--surface-pressed);
+    }
+
+    .swatch-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .swatch {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.15);
+      padding: 0;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 100ms ease, border-color 120ms ease;
+    }
+
+    .swatch__core {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      pointer-events: none;
+    }
+
+    .swatch:hover {
+      transform: scale(1.08);
+    }
+
+    .swatch.is-selected {
+      border-color: #ffffff;
+      box-shadow: 0 0 0 2px var(--accent);
+    }
+
+    .swatch--custom {
+      position: relative;
+      background: conic-gradient(#ef4444, #f59e0b, #10b981, #3b82f6, #8b5cf6, #ec4899, #ef4444);
+      overflow: hidden;
+    }
+
+    .swatch--custom input[type="color"] {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+      border: none;
+      padding: 0;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .btn {
+      appearance: none;
+      border: none;
+      border-radius: 999px;
+      padding: 8px 16px;
+      font: inherit;
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .btn--ghost {
+      background: transparent;
+      color: var(--ink-secondary);
+    }
+
+    .btn--ghost:hover {
+      background: var(--surface-pressed);
+    }
+
+    .btn--primary {
+      background: var(--accent-strong);
+      color: #ffffff;
+    }
+
+    .btn--primary:hover {
+      background: var(--accent);
+    }
+
+    /* Full Duplex Voice Mode Overlay */
+    .voice-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 45;
+      background: radial-gradient(circle at 50% 34%, #1b2538 0%, #0f131b 68%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 20px calc(24px + env(safe-area-inset-bottom));
+      text-align: center;
+    }
+
+    .voice-overlay[hidden] {
+      display: none;
+    }
+
+    .voice-overlay__top {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .voice-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      background: rgba(255, 255, 255, 0.06);
+      padding: 5px 11px;
+      border-radius: 999px;
+    }
+
+    .voice-badge__dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #4ade80;
+    }
+
+    .voice-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      max-width: 310px;
+    }
+
+    .voice-orb {
+      position: relative;
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .voice-orb::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 2px solid rgba(91, 147, 240, 0.45);
+      animation: voice-ring 2s ease-out infinite;
+    }
+
+    .voice-orb.is-bot::before {
+      border-color: rgba(110, 231, 183, 0.55);
+      animation-duration: 1.3s;
+    }
+
+    .voice-orb.is-muted::before {
+      animation: none;
+      opacity: 0.2;
+    }
+
+    @keyframes voice-ring {
+      0% { transform: scale(0.84); opacity: 0.85; }
+      100% { transform: scale(1.22); opacity: 0; }
+    }
+
+    .voice-name {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 500;
+    }
+
+    .voice-state {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--accent);
+    }
+
+    .voice-transcript {
+      min-height: 46px;
+      font-size: 14px;
+      line-height: 1.45;
+      color: var(--ink-secondary);
+    }
+
+    .voice-note {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+    }
+
+    .voice-controls {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .voice-ctl {
+      appearance: none;
+      border: 1px solid #2d3748;
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--ink);
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .voice-ctl:hover {
+      background: rgba(255, 255, 255, 0.13);
+    }
+
+    .voice-ctl.is-active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .voice-ctl--end {
+      width: 60px;
+      height: 60px;
+      border: none;
+      background: var(--danger);
+      color: #ffffff;
+    }
+
+    .voice-ctl--end:hover {
+      background: #eb6b6b;
+    }
+
+    /* Subtle Toast */
+    .toast {
+      position: absolute;
+      left: 50%;
+      bottom: 72px;
+      transform: translateX(-50%);
+      z-index: 70;
+      background: #232b3a;
+      color: var(--ink);
+      border: 1px solid #354155;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 150ms ease;
+    }
+
+    .toast.is-visible {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <main class="app-shell" id="app-shell">
+    <!-- Android OS Status Bar (desktop preview frame; real phone OS bar shows <= 520px) -->
+    <div class="os-status-bar" aria-hidden="true">
+      <span class="os-status-bar__time" id="status-time">12:32</span>
+      <div class="os-status-bar__icons">
+        <span class="os-status-bar__net" id="status-net">5G</span>
+        <svg class="os-status-bar__icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M2 22h20V2L2 22z" opacity="0.3"/>
+          <path d="M2 22h15V7L2 22z"/>
+        </svg>
+        <svg class="os-status-bar__icon" id="status-wifi" width="15" height="14" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 18.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm-4.95-2.83 1.42 1.42a5 5 0 0 1 7.06 0l1.42-1.42a7 7 0 0 0-9.9 0zm-3.54-3.54 1.42 1.42a10 10 0 0 1 14.14 0l1.42-1.42a12 12 0 0 0-16.98 0zM1 9.5l1.42 1.42a15 15 0 0 1 19.16 0L23 9.5a17 17 0 0 0-22 0z"/>
+        </svg>
+        <span class="os-status-bar__battery">
+          <svg class="os-status-bar__icon" width="20" height="12" viewBox="0 0 26 14" fill="none">
+            <rect x="1" y="2" width="21" height="10" rx="2.5" stroke="currentColor" stroke-width="1.6"/>
+            <rect x="23" y="5" width="2" height="4" rx="1" fill="currentColor"/>
+            <rect id="status-battery-fill" x="3.2" y="4.2" width="14" height="5.6" rx="1.2" fill="currentColor"/>
+          </svg>
+          <span id="status-battery-text">84%</span>
+        </span>
+      </div>
+    </div>
+
+    <div class="app-viewport" id="app-viewport">
+      <!-- Main Screen: Contacts (Lite Bots) -->
+      <section class="screen" id="contacts-screen" aria-label="Lite Bots">
+        <header class="top-bar">
+          <h1 class="top-bar__title">Lite Bots</h1>
+          <div class="top-bar__actions">
+            <button class="text-link-btn" id="reorder-done-btn" type="button" hidden>Done</button>
+            <button class="icon-btn icon-btn--muted" id="bot-search-toggle-btn" type="button" aria-label="Search bots" title="Search bots">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.9"/>
+                <path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+              </svg>
+            </button>
+            <button class="icon-btn icon-btn--muted" id="contacts-menu-btn" type="button" aria-label="Bot list options" title="Options">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <circle cx="12" cy="5.5" r="1.6"/>
+                <circle cx="12" cy="12" r="1.6"/>
+                <circle cx="12" cy="18.5" r="1.6"/>
+              </svg>
+            </button>
+          </div>
+        </header>
+        <div class="search-bar" id="bot-search-bar" hidden>
+          <input class="search-bar__input" id="bot-search-input" type="search" placeholder="Search bots or topics…" aria-label="Search bots by name or topic" />
+          <span class="search-bar__count" id="bot-search-count"></span>
+          <button class="icon-btn icon-btn--muted" id="bot-search-close" type="button" aria-label="Close bot search">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <div class="offline-banner" id="contacts-offline-banner" hidden>
+          <span class="offline-banner__left"><span class="offline-banner__dot"></span><span class="offline-banner__text">Offline — can't reach bots</span></span>
+          <button class="text-link-btn reconnect-btn" type="button">Reconnect</button>
+        </div>
+        <div class="contact-scroll" id="contact-scroll"></div>
+      </section>
+
+      <!-- Chat Screen -->
+      <section class="screen" id="chat-screen" aria-label="Chat conversation" aria-hidden="true" inert>
+        <header class="top-bar top-bar--chat">
+          <button class="icon-btn" id="back-btn" type="button" aria-label="Back to Lite Bots">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M19 12H5M12 19l-7-7 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <button class="chat-peer" id="chat-peer-btn" type="button" title="Edit bot topic & avatar">
+            <span class="avatar avatar--sm" id="chat-avatar" aria-hidden="true"></span>
+            <div class="chat-peer__meta">
+              <h2 class="chat-peer__name" id="chat-name"></h2>
+              <p class="chat-peer__status" id="chat-status"></p>
+            </div>
+          </button>
+          <div class="top-bar__actions">
+            <button class="icon-btn icon-btn--muted" id="search-toggle-btn" type="button" aria-label="Search in chat" title="Search in chat">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.9"/>
+                <path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+              </svg>
+            </button>
+            <button class="icon-btn icon-btn--muted" id="chat-menu-btn" type="button" aria-label="Chat options" title="Chat options">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <circle cx="12" cy="5.5" r="1.6"/>
+                <circle cx="12" cy="12" r="1.6"/>
+                <circle cx="12" cy="18.5" r="1.6"/>
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        <!-- In-Chat Offline Banner -->
+        <div class="offline-banner" id="chat-offline-banner" hidden>
+          <span class="offline-banner__left"><span class="offline-banner__dot"></span><span class="offline-banner__text">Can't reach bot — Offline</span></span>
+          <button class="text-link-btn reconnect-btn" type="button">Reconnect</button>
+        </div>
+
+        <!-- In-Chat Search Bar -->
+        <div class="search-bar" id="search-bar" hidden>
+          <input class="search-bar__input" id="search-input" type="search" placeholder="Search in chat…" aria-label="Search messages" />
+          <span class="search-bar__count" id="search-count"></span>
+          <button class="icon-btn icon-btn--muted" id="search-prev" type="button" aria-label="Previous match">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M18 15l-6-6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button class="icon-btn icon-btn--muted" id="search-next" type="button" aria-label="Next match">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button class="icon-btn icon-btn--muted" id="search-close" type="button" aria-label="Close search">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+
+        <div class="message-area">
+          <div class="message-list" id="message-list" role="log" aria-live="polite"></div>
+          <button class="selection-pill" id="copy-selection-btn" type="button" hidden>
+            Copy selected text
+          </button>
+          <button class="scroll-bottom-btn" id="scroll-bottom-btn" type="button" aria-label="Scroll to latest messages" title="Jump to bottom" hidden>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span class="scroll-bottom-btn__dot" aria-hidden="true"></span>
+          </button>
+          <button class="dismiss-kbd-btn" id="dismiss-kbd-btn" type="button" aria-label="Dismiss keyboard" title="Dismiss keyboard" hidden>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="10" rx="2" stroke="currentColor" stroke-width="1.7"/>
+              <path d="M7 9h.01M10.5 9h.01M13.5 9h.01M17 9h.01M8.5 12h7M9 19l3 2.5L15 19" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="composer-wrap">
+          <div class="dictation-banner" id="dictation-banner" hidden>
+            <span id="dictation-status">Listening for voice input…</span>
+            <button class="text-link-btn" id="dictation-stop" type="button">Stop</button>
+          </div>
+
+          <div class="attachment-preview" id="attachment-preview" hidden>
+            <img class="attachment-preview__thumb" id="attachment-thumb" alt="Selected image preview" hidden />
+            <div class="attachment-preview__file-icon" id="attachment-file-icon" hidden aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                <path d="M14 3v5h5" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <div class="attachment-preview__meta">
+              <div class="attachment-preview__name" id="attachment-name"></div>
+              <div class="attachment-preview__hint" id="attachment-hint">Ready to send</div>
+            </div>
+            <button class="icon-btn icon-btn--muted attachment-preview__remove" id="attachment-remove" type="button" aria-label="Remove attachment">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+            </button>
+          </div>
+
+          <form class="composer" id="composer-form" autocomplete="off">
+            <input type="file" id="file-input" hidden />
+            <button class="icon-btn icon-btn--muted composer__attach" id="attach-btn" type="button" aria-label="Attach file" title="Attach file">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M21.44 11.05l-8.49 8.49a5.5 5.5 0 0 1-7.78-7.78l8.49-8.49a3.5 3.5 0 1 1 4.95 4.95l-8.49 8.49a1.5 1.5 0 0 1-2.12-2.12l7.78-7.78" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <div class="composer__pill" id="composer-pill">
+              <textarea
+                class="composer__input"
+                id="message-input"
+                rows="1"
+                placeholder="Message"
+                enterkeyhint="send"
+                aria-label="Message text"
+              ></textarea>
+              <button class="icon-btn icon-btn--muted composer__mic" id="dictate-btn" type="button" aria-label="Voice to text" title="Voice to text">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" stroke-width="1.8"/>
+                  <path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+              </button>
+            </div>
+            <button class="action-btn" id="primary-action-btn" data-mode="voice" type="button" aria-label="Start voice call" title="Start voice call">
+              <svg class="action-icon action-icon--voice" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M4.5 10.5v3M8.25 7.5v9M12 4.5v15M15.75 7.5v9M19.5 10.5v3" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+              </svg>
+              <svg class="action-icon action-icon--send" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M3.5 11.5L20.5 4.5L13.5 21.5L11 13.5L3.5 11.5Z" fill="currentColor"/>
+              </svg>
+              <svg class="action-icon action-icon--stop" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="5" y="5" width="14" height="14" rx="2.5" fill="currentColor"/>
+              </svg>
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Full Duplex Voice Mode Overlay -->
+      <section class="voice-overlay" id="voice-overlay" role="dialog" aria-modal="true" hidden aria-label="Full duplex voice conversation">
+        <div class="voice-overlay__top">
+          <span class="voice-badge"><span class="voice-badge__dot"></span>Full duplex voice</span>
+          <button class="text-link-btn" id="voice-demo-turn" type="button">Simulate turn</button>
+        </div>
+        <div class="voice-center">
+          <div class="voice-orb" id="voice-orb">
+            <span class="avatar avatar--lg" id="voice-avatar"></span>
+          </div>
+          <h2 class="voice-name" id="voice-name"></h2>
+          <p class="voice-state" id="voice-state">Listening…</p>
+          <div class="voice-transcript" id="voice-transcript">Speak naturally—the conversation stays open until you end it.</div>
+          <div class="voice-note" id="voice-note"></div>
+        </div>
+        <div class="voice-controls">
+          <button class="voice-ctl" id="voice-mute-btn" type="button" aria-pressed="false" aria-label="Mute microphone" title="Mute microphone">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" stroke-width="1.9"/>
+              <path d="M5 11a7 7 0 0 0 14 0M12 18v3" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+            </svg>
+          </button>
+          <button class="voice-ctl voice-ctl--end" id="voice-end-btn" type="button" aria-label="End voice mode" title="End voice mode">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+              <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+          </button>
+          <button class="voice-ctl is-active" id="voice-speaker-btn" type="button" aria-pressed="true" aria-label="Mute spoken replies" title="Toggle spoken replies">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <path d="M11 5L6 9H3v6h3l5 4V5z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+              <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- Shared Contextual Dropdown Menu -->
+      <div class="menu-popover" id="menu-popover" role="menu" hidden></div>
+
+      <!-- Edit Bot Modal (Avatar Color / Image + Topic) -->
+      <div class="modal-backdrop" id="edit-modal" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title" hidden>
+        <form class="modal-card" id="edit-form">
+          <h3 class="modal-card__title" id="edit-modal-title">Edit bot</h3>
+          <div class="avatar-editor">
+            <span class="avatar avatar--md" id="edit-avatar-preview" aria-hidden="true"></span>
+            <div class="avatar-editor__actions">
+              <input type="file" id="edit-avatar-file" accept="image/*" hidden />
+              <button class="btn btn--subtle" id="edit-avatar-pick" type="button">Choose image</button>
+              <button class="text-link-btn" id="edit-avatar-clear" type="button" hidden>Remove</button>
+            </div>
+          </div>
+          <div class="field">
+            <span class="field__label">Avatar colour</span>
+            <div class="swatch-grid" id="edit-swatch-grid"></div>
+          </div>
+          <div class="field">
+            <label class="field__label" for="edit-topic-input">Topic</label>
+            <input class="field__input" id="edit-topic-input" type="text" maxlength="80" placeholder="e.g. Q1 roadmap planning" />
+          </div>
+          <div class="modal-actions">
+            <button class="btn btn--ghost" id="edit-cancel" type="button">Cancel</button>
+            <button class="btn btn--primary" type="submit">Save</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </div>
+  </main>
+
+  <script>
+    const NOW = Date.now();
+    const MIN = 60 * 1000;
+    const HR = 60 * MIN;
+    const DAY = 24 * HR;
+
+    const BOTS = [
+      {
+        id: "chief-of-staff",
+        name: "Chief of Staff",
+        topic: "Q1 review decisions",
+        initials: "CS",
+        bg: "#1d3152",
+        fg: "#a8c7ff",
+        pinned: true,
+        pinOrder: 0,
+        manualOrder: null,
+        unread: 2,
+        hiddenCount: 0,
+        lastActivityTs: NOW - 14 * MIN,
+        replyIndex: 0,
+        replies: [
+          "Got it—I've added that to your afternoon priorities.",
+          "Understood. I'll keep that ready for your next check-in.",
+          "Noted. Let me know if you want to trim anything else from today's list."
+        ],
+        messages: [
+          { sender: "bot", text: "Morning. You have two focus blocks before lunch and the Q1 review at 2:00 PM.", ts: NOW - 95 * MIN },
+          { sender: "user", text: "Keep the morning clear and remind me what needs a decision at 2.", ts: NOW - 16 * MIN, status: 3 },
+          { sender: "bot", text: "Noted. Top two decisions for 2:00 PM: mobile hiring timeline and vendor renewal.", ts: NOW - 15 * MIN },
+          { sender: "bot", text: "Also flagged the vendor renewal quote so you have numbers in front of you.", ts: NOW - 14 * MIN }
+        ]
+      },
+      {
+        id: "code-reviewer",
+        name: "Code Reviewer",
+        topic: "Prototype state & storage",
+        initials: "CR",
+        bg: "#2a244d",
+        fg: "#c8bdff",
+        pinned: true,
+        pinOrder: 1,
+        manualOrder: null,
+        unread: 0,
+        hiddenCount: 0,
+        lastActivityTs: NOW - 20 * HR,
+        replyIndex: 0,
+        replies: [
+          "Looks straightforward. Keep the state boundary simple and avoid premature abstractions.",
+          "Makes sense—just make sure empty inputs and edge cases stay clean.",
+          "Good call. Simpler code is easier to verify and refactor later."
+        ],
+        messages: [
+          { sender: "user", text: "Should I cache the contact list in SQLite for this early prototype?", ts: NOW - 21 * HR, status: 3 },
+          { sender: "bot", text: "Skip SQLite for now. An in-memory list keeps the prototype fast to iterate on until the schema settles.", ts: NOW - 20.8 * HR },
+          { sender: "user", text: "Fair point. I'll keep it in a simple data module.", ts: NOW - 20.2 * HR, status: 3 },
+          { sender: "bot", text: "Good call. Keep the interface clean so swapping in storage later takes one file.", ts: NOW - 20 * HR }
+        ]
+      },
+      {
+        id: "writing-editor",
+        name: "Writing Editor",
+        topic: "Rollout update copy",
+        initials: "WE",
+        bg: "#1a3527",
+        fg: "#9ee0b8",
+        pinned: false,
+        pinOrder: 99,
+        manualOrder: null,
+        unread: 0,
+        hiddenCount: 0,
+        lastActivityTs: NOW - 52 * MIN,
+        replyIndex: 0,
+        replies: [
+          "Cleaner version: lead with the main point in the first sentence and cut the filler.",
+          "That reads well—tight, direct, and easy to scan.",
+          "Send the next draft whenever you're ready and I'll trim it down."
+        ],
+        messages: [
+          { sender: "user", text: "Can you tighten this: \"We are currently in the process of finalizing the rollout schedule.\"", ts: NOW - 56 * MIN, status: 3 },
+          { sender: "bot", text: "Try: \"We are finalizing the rollout schedule.\" Same meaning, half the words.", ts: NOW - 55 * MIN },
+          { sender: "user", text: "Much better, thanks.", ts: NOW - 53 * MIN, status: 3 },
+          { sender: "bot", text: "Anytime. Send the next paragraph whenever you're ready.", ts: NOW - 52 * MIN }
+        ]
+      },
+      {
+        id: "fitness-coach",
+        name: "Fitness Coach",
+        topic: "Upper-body swap & mobility",
+        initials: "FC",
+        bg: "#42251c",
+        fg: "#f5b8a4",
+        pinned: false,
+        pinOrder: 99,
+        manualOrder: null,
+        unread: 1,
+        hiddenCount: 0,
+        lastActivityTs: NOW - 3 * HR,
+        replyIndex: 0,
+        replies: [
+          "Sounds good—keep the warm-up thorough and stop a rep short of form breakdown.",
+          "Logged for today. Focus on steady tempo and hydrate well afterward.",
+          "Smart adjustment. Consistency beats pushing through tightness."
+        ],
+        messages: [
+          { sender: "bot", text: "Legs recovered from Tuesday's session?", ts: NOW - 4 * HR },
+          { sender: "user", text: "Mostly, hamstrings are still a little tight.", ts: NOW - 3.2 * HR, status: 3 },
+          { sender: "bot", text: "Let's swap heavy deadlifts for upper-body push/pull today and add 10 minutes of mobility work.", ts: NOW - 3 * HR }
+        ]
+      },
+      {
+        id: "kitchen-helper",
+        name: "Kitchen Helper",
+        topic: "20-min salmon dinner",
+        initials: "KH",
+        bg: "#3d3017",
+        fg: "#f2d28b",
+        pinned: false,
+        pinOrder: 99,
+        manualOrder: null,
+        unread: 0,
+        hiddenCount: 0,
+        lastActivityTs: NOW - 1.2 * DAY,
+        replyIndex: 0,
+        replies: [
+          "That works nicely—season at the end with lemon or herbs to brighten it up.",
+          "Easy 15-minute option: sauté garlic and greens in olive oil, then toss everything together warm.",
+          "Good combo. Let me know what else is in the fridge if you want a side."
+        ],
+        messages: [
+          { sender: "user", text: "I have salmon fillets, spinach, and rice. Need dinner in 20 minutes.", ts: NOW - 1.22 * DAY, status: 3 },
+          { sender: "bot", text: "Pan-sear the salmon 4 minutes per side with lemon and garlic, wilt the spinach in the same pan, and serve over warm rice.", ts: NOW - 1.21 * DAY },
+          { sender: "user", text: "Any quick sauce to go with it?", ts: NOW - 1.205 * DAY, status: 3 },
+          { sender: "bot", text: "Mix 1 tbsp soy sauce, 1 tsp honey, and a squeeze of lemon—spoon it over right before serving.", ts: NOW - 1.2 * DAY }
+        ]
+      },
+      {
+        id: "travel-planner",
+        name: "Travel Planner",
+        topic: "Kyoto 3-day base",
+        initials: "TP",
+        bg: "#153635",
+        fg: "#8fdcd8",
+        pinned: false,
+        pinOrder: 99,
+        manualOrder: null,
+        unread: 0,
+        hiddenCount: 0,
+        lastActivityTs: NOW - 2.4 * DAY,
+        replyIndex: 0,
+        replies: [
+          "Added to your trip outline. I'll keep transit legs short and walkable.",
+          "Good idea—leaving one open afternoon keeps the itinerary relaxed.",
+          "Noted. Tell me your flight times when you have them and I'll line up the transfers."
+        ],
+        messages: [
+          { sender: "user", text: "Three days in Kyoto next month—what's the easiest base neighborhood?", ts: NOW - 2.45 * DAY, status: 3 },
+          { sender: "bot", text: "Stay near Karasuma or Kawaramachi. You'll have direct transit to Arashiyama, Gion, and Kyoto Station.", ts: NOW - 2.44 * DAY },
+          { sender: "user", text: "Let's build a light packing list later today.", ts: NOW - 2.41 * DAY, status: 3 },
+          { sender: "bot", text: "Ready whenever you are. I'll tailor it for mild days and cooler evenings.", ts: NOW - 2.4 * DAY }
+        ]
+      },
+      {
+        id: "reading-companion",
+        name: "Reading Companion",
+        topic: "Thinking in Systems — Ch. 4",
+        initials: "RC",
+        bg: "#362040",
+        fg: "#dfb6f2",
+        pinned: false,
+        pinOrder: 99,
+        manualOrder: null,
+        unread: 0,
+        hiddenCount: 0,
+        lastActivityTs: NOW - 3.3 * DAY,
+        replyIndex: 0,
+        replies: [
+          "Captured in your notes. Want a quick two-sentence recap of the next section?",
+          "Great observation—that connects directly to the author's point about feedback delays.",
+          "Noted. Send the next passage whenever you want to unpack it."
+        ],
+        messages: [
+          { sender: "user", text: "Summarize the main point of chapter 4 in Thinking in Systems.", ts: NOW - 3.35 * DAY, status: 3 },
+          { sender: "bot", text: "Systems often resist quick fixes because balancing feedback loops push back. Real leverage comes from changing rules or incentives.", ts: NOW - 3.34 * DAY },
+          { sender: "user", text: "Save that line for my weekend notes.", ts: NOW - 3.31 * DAY, status: 3 },
+          { sender: "bot", text: "Saved for this session. Let me know if you want to compare it with chapter 5 next.", ts: NOW - 3.3 * DAY }
+        ]
+      },
+      {
+        id: "finance-tracker",
+        name: "Finance Tracker",
+        topic: "Monthly subscriptions check",
+        initials: "FT",
+        bg: "#173629",
+        fg: "#93dfb9",
+        pinned: false,
+        pinOrder: 99,
+        manualOrder: null,
+        unread: 1,
+        hiddenCount: 0,
+        lastActivityTs: NOW - 4.1 * DAY,
+        replyIndex: 0,
+        replies: [
+          "Noted. Everything stays comfortably within this month's plan.",
+          "Tracked for this session. Your fixed categories are still flat week over week.",
+          "Got it—I'll include that in Sunday's quick summary."
+        ],
+        messages: [
+          { sender: "bot", text: "Monthly recurring subscriptions are currently $142, down $18 from last month.", ts: NOW - 4.15 * DAY },
+          { sender: "user", text: "Nice. How's dining out looking this week?", ts: NOW - 4.12 * DAY, status: 3 },
+          { sender: "bot", text: "Right on target—you have $85 left in your weekly dining budget through Sunday.", ts: NOW - 4.1 * DAY }
+        ]
+      },
+      {
+        id: "spanish-tutor",
+        name: "Spanish Tutor",
+        topic: "Morning routine chat",
+        initials: "ST",
+        bg: "#421f29",
+        fg: "#f5b3c2",
+        pinned: false,
+        pinOrder: 99,
+        manualOrder: null,
+        unread: 0,
+        hiddenCount: 0,
+        lastActivityTs: NOW - 5.2 * DAY,
+        replyIndex: 0,
+        replies: [
+          "¡Muy bien! Clear and natural. ¿Qué planes tienes para esta tarde?",
+          "Buen intento—one small tip: try adding \"un poco\" to keep the phrasing relaxed.",
+          "¡Perfecto! Keep going whenever you want to practice another sentence."
+        ],
+        messages: [
+          { sender: "bot", text: "¡Hola! ¿Cómo estuvo tu mañana hoy?", ts: NOW - 5.25 * DAY },
+          { sender: "user", text: "Muy tranquila, tomé café y caminé un poco.", ts: NOW - 5.22 * DAY, status: 3 },
+          { sender: "bot", text: "¡Qué bien! Very natural—you can also say \"salí a caminar un rato\" in everyday conversation.", ts: NOW - 5.2 * DAY }
+        ]
+      }
+    ];
+
+    const DEMO_DICTATION_LINES = [
+      "Can you turn this into three crisp bullet points?",
+      "Remind me to follow up on this tomorrow morning.",
+      "Give me the shortest version that keeps the key details."
+    ];
+
+    // DOM references
+    const appShell = document.getElementById("app-shell");
+    const appViewport = document.getElementById("app-viewport");
+    const contactsScreen = document.getElementById("contacts-screen");
+    const chatScreen = document.getElementById("chat-screen");
+    const contactScrollEl = document.getElementById("contact-scroll");
+    const botSearchToggleBtn = document.getElementById("bot-search-toggle-btn");
+    const botSearchBar = document.getElementById("bot-search-bar");
+    const botSearchInput = document.getElementById("bot-search-input");
+    const botSearchCount = document.getElementById("bot-search-count");
+    const botSearchCloseBtn = document.getElementById("bot-search-close");
+    const contactsMenuBtn = document.getElementById("contacts-menu-btn");
+    const reorderDoneBtn = document.getElementById("reorder-done-btn");
+
+    const backBtn = document.getElementById("back-btn");
+    const chatPeerBtn = document.getElementById("chat-peer-btn");
+    const chatAvatarEl = document.getElementById("chat-avatar");
+    const chatNameEl = document.getElementById("chat-name");
+    const chatStatusEl = document.getElementById("chat-status");
+    const searchToggleBtn = document.getElementById("search-toggle-btn");
+    const chatMenuBtn = document.getElementById("chat-menu-btn");
+
+    const searchBar = document.getElementById("search-bar");
+    const searchInput = document.getElementById("search-input");
+    const searchCount = document.getElementById("search-count");
+    const searchPrevBtn = document.getElementById("search-prev");
+    const searchNextBtn = document.getElementById("search-next");
+    const searchCloseBtn = document.getElementById("search-close");
+
+    const contactsOfflineBanner = document.getElementById("contacts-offline-banner");
+    const chatOfflineBanner = document.getElementById("chat-offline-banner");
+    const messageListEl = document.getElementById("message-list");
+    const copySelectionBtn = document.getElementById("copy-selection-btn");
+    const scrollBottomBtn = document.getElementById("scroll-bottom-btn");
+    const dismissKbdBtn = document.getElementById("dismiss-kbd-btn");
+
+    const dictationBanner = document.getElementById("dictation-banner");
+    const dictationStatus = document.getElementById("dictation-status");
+    const dictationStopBtn = document.getElementById("dictation-stop");
+    const attachmentPreview = document.getElementById("attachment-preview");
+    const attachmentThumb = document.getElementById("attachment-thumb");
+    const attachmentFileIcon = document.getElementById("attachment-file-icon");
+    const attachmentName = document.getElementById("attachment-name");
+    const attachmentHint = document.getElementById("attachment-hint");
+    const attachmentRemove = document.getElementById("attachment-remove");
+    const composerForm = document.getElementById("composer-form");
+    const composerPill = document.getElementById("composer-pill");
+    const attachBtn = document.getElementById("attach-btn");
+    const fileInput = document.getElementById("file-input");
+    const messageInput = document.getElementById("message-input");
+    const dictateBtn = document.getElementById("dictate-btn");
+    const primaryActionBtn = document.getElementById("primary-action-btn");
+
+    const voiceOverlay = document.getElementById("voice-overlay");
+    const voiceOrb = document.getElementById("voice-orb");
+    const voiceAvatar = document.getElementById("voice-avatar");
+    const voiceName = document.getElementById("voice-name");
+    const voiceState = document.getElementById("voice-state");
+    const voiceTranscript = document.getElementById("voice-transcript");
+    const voiceNote = document.getElementById("voice-note");
+    const voiceDemoTurnBtn = document.getElementById("voice-demo-turn");
+    const voiceMuteBtn = document.getElementById("voice-mute-btn");
+    const voiceEndBtn = document.getElementById("voice-end-btn");
+    const voiceSpeakerBtn = document.getElementById("voice-speaker-btn");
+
+    const menuPopover = document.getElementById("menu-popover");
+    const editModal = document.getElementById("edit-modal");
+    const editForm = document.getElementById("edit-form");
+    const editModalTitle = document.getElementById("edit-modal-title");
+    const editAvatarPreview = document.getElementById("edit-avatar-preview");
+    const editAvatarFile = document.getElementById("edit-avatar-file");
+    const editAvatarPickBtn = document.getElementById("edit-avatar-pick");
+    const editAvatarClearBtn = document.getElementById("edit-avatar-clear");
+    const editSwatchGrid = document.getElementById("edit-swatch-grid");
+    const editTopicInput = document.getElementById("edit-topic-input");
+    const editCancelBtn = document.getElementById("edit-cancel");
+    const toastEl = document.getElementById("toast");
+
+    const statusTimeEl = document.getElementById("status-time");
+    const statusNetEl = document.getElementById("status-net");
+    const statusWifiEl = document.getElementById("status-wifi");
+    const statusBatteryFill = document.getElementById("status-battery-fill");
+    const statusBatteryText = document.getElementById("status-battery-text");
+
+    // App state
+    let activeBotId = null;
+    let pendingAttachment = null;
+    let timeMode = "relative"; // "relative" | "absolute"
+    let editingBotId = null;
+    let reorderMode = false;
+    let simulatedOffline = false;
+    let failNextMessage = false;
+    let reconnecting = false;
+    let toastTimer = null;
+
+    // Active response jobs & typing state per bot
+    const typingBots = new Set();
+    const activeJobs = new Map(); // botId -> { timers: number[], userMsg }
+
+    const AVATAR_PALETTE = [
+      { bg: "#1d3152", fg: "#a8c7ff", name: "Cobalt" },
+      { bg: "#1a3527", fg: "#9ee0b8", name: "Sage" },
+      { bg: "#2a244d", fg: "#c8bdff", name: "Indigo" },
+      { bg: "#42251c", fg: "#f5b8a4", name: "Terracotta" },
+      { bg: "#3d3017", fg: "#f2d28b", name: "Ochre" },
+      { bg: "#153635", fg: "#8fdcd8", name: "Teal" },
+      { bg: "#362040", fg: "#dfb6f2", name: "Plum" },
+      { bg: "#173629", fg: "#93dfb9", name: "Emerald" },
+      { bg: "#421f29", fg: "#f5b3c2", name: "Rose" },
+      { bg: "#2a313d", fg: "#d6dfed", name: "Slate" }
+    ];
+
+    // Edit modal staging state
+    let editDraftBg = "#1d3152";
+    let editDraftFg = "#a8c7ff";
+    let editDraftImage = null;
+    let editTempObjectUrl = null;
+
+    // Ensure every bot has draft & avatar image fields initialized
+    for (const bot of BOTS) {
+      bot.draftText = "";
+      bot.draftAttachment = null;
+      bot.avatarImage = null;
+    }
+
+    // Search state
+    let botSearchOpen = false;
+    let botSearchQuery = "";
+    let searchOpen = false;
+    let searchQuery = "";
+    let searchMarks = [];
+    let searchMatchIdx = 0;
+
+    // Voice-to-text & full duplex state
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+    let dictationActive = false;
+    let dictationRec = null;
+    let dictationSimTimer = null;
+    let demoLineIdx = 0;
+
+    let duplexActive = false;
+    let duplexMuted = false;
+    let duplexSpeakerOn = true;
+    let duplexRec = null;
+    let duplexTimer = null;
+
+    /* ---------- Utilities ---------- */
+
+    function contrastTextForHex(hex) {
+      const clean = hex.replace("#", "");
+      if (clean.length !== 6) return "#f4f7fc";
+      const r = parseInt(clean.slice(0, 2), 16);
+      const g = parseInt(clean.slice(2, 4), 16);
+      const b = parseInt(clean.slice(4, 6), 16);
+      const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+      return luminance > 0.62 ? "#11141a" : "#f4f7fc";
+    }
+
+    function applyAvatar(el, { initials, bg, fg, avatarImage }) {
+      el.textContent = "";
+      if (avatarImage) {
+        el.style.backgroundColor = "#0d1016";
+        el.style.color = "";
+        const img = document.createElement("img");
+        img.className = "avatar__img";
+        img.src = avatarImage;
+        img.alt = "";
+        el.append(img);
+      } else {
+        el.style.backgroundColor = bg;
+        el.style.color = fg;
+        el.textContent = initials;
+      }
+    }
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("is-visible");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove("is-visible"), 1800);
+    }
+
+    function copyText(text) {
+      if (!text) return;
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(() => showToast("Copied")).catch(() => {
+          fallbackCopy(text);
+          showToast("Copied");
+        });
+      } else {
+        fallbackCopy(text);
+        showToast("Copied");
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch (_) {}
+      ta.remove();
+    }
+
+    function getBot(id) {
+      return BOTS.find((b) => b.id === id) || null;
+    }
+
+    function formatAbsoluteTime(ts) {
+      const d = new Date(ts);
+      const today = new Date();
+      const sameDay = d.toDateString() === today.toDateString();
+      const timeStr = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      if (sameDay) return timeStr;
+      const yesterday = new Date(today);
+      yesterday.setDate(today.getDate() - 1);
+      if (d.toDateString() === yesterday.toDateString()) return `Yesterday, ${timeStr}`;
+      return `${d.toLocaleDateString([], { month: "short", day: "numeric" })}, ${timeStr}`;
+    }
+
+    function formatRelativeTime(ts) {
+      const diff = Date.now() - ts;
+      if (diff < 45 * 1000) return "Just now";
+      if (diff < 60 * MIN) return `${Math.max(1, Math.round(diff / MIN))}m ago`;
+      if (diff < 24 * HR) return `${Math.round(diff / HR)}h ago`;
+      const days = Math.round(diff / DAY);
+      if (days === 1) return "Yesterday";
+      if (days < 7) return `${days}d ago`;
+      return new Date(ts).toLocaleDateString([], { month: "short", day: "numeric" });
+    }
+
+    function formatListTime(ts) {
+      const diff = Date.now() - ts;
+      const d = new Date(ts);
+      const today = new Date();
+      if (diff < 60 * 1000) return "Now";
+      if (d.toDateString() === today.toDateString()) {
+        return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      }
+      const yesterday = new Date(today);
+      yesterday.setDate(today.getDate() - 1);
+      if (d.toDateString() === yesterday.toDateString()) return "Yesterday";
+      if (diff < 6 * DAY) return d.toLocaleDateString([], { weekday: "short" });
+      return d.toLocaleDateString([], { month: "short", day: "numeric" });
+    }
+
+    function formatMessageTime(ts) {
+      return timeMode === "absolute" ? formatAbsoluteTime(ts) : formatRelativeTime(ts);
+    }
+
+    function tickSvg(status) {
+      const s = status || 1;
+      const labels = { 1: "Sent", 2: "Read", 3: "Responded" };
+      const wrap = document.createElement("span");
+      wrap.className = `ticks ticks--${s}`;
+      wrap.title = labels[s];
+      wrap.setAttribute("aria-label", labels[s]);
+
+      const widths = { 1: 12, 2: 17, 3: 22 };
+      const paths = [
+        "M1.5 6.5L4.5 9.5L10.5 2.5",
+        "M6.5 6.5L9.5 9.5L15.5 2.5",
+        "M11.5 6.5L14.5 9.5L20.5 2.5"
+      ].slice(0, s);
+
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("width", String(widths[s]));
+      svg.setAttribute("height", "12");
+      svg.setAttribute("viewBox", `0 0 ${widths[s]} 12`);
+      svg.setAttribute("fill", "none");
+      for (const d of paths) {
+        const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        p.setAttribute("d", d);
+        p.setAttribute("stroke", "currentColor");
+        p.setAttribute("stroke-width", "1.65");
+        p.setAttribute("stroke-linecap", "round");
+        p.setAttribute("stroke-linejoin", "round");
+        svg.appendChild(p);
+      }
+      wrap.appendChild(svg);
+      return wrap;
+    }
+
+    /* ---------- OS Status Bar ---------- */
+
+    function isAppOffline() {
+      return simulatedOffline || navigator.onLine === false;
+    }
+
+    function formatFileSize(bytes) {
+      if (!bytes && bytes !== 0) return "";
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+      return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    }
+
+    function updateStatusBar() {
+      const now = new Date();
+      statusTimeEl.textContent = now
+        .toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+        .replace(/\s*[AP]M$/i, "");
+      const offline = isAppOffline();
+      statusNetEl.textContent = offline ? "Offline" : "5G";
+      statusWifiEl.style.opacity = offline ? "0.28" : "1";
+      contactsOfflineBanner.hidden = !offline;
+      chatOfflineBanner.hidden = !offline;
+    }
+
+    function triggerReconnect() {
+      if (reconnecting) return;
+      reconnecting = true;
+      document.querySelectorAll(".offline-banner__text").forEach((el) => {
+        el.textContent = "Reconnecting…";
+      });
+      setTimeout(() => {
+        reconnecting = false;
+        if (navigator.onLine === false) {
+          contactsOfflineBanner.querySelector(".offline-banner__text").textContent = "Offline — can't reach bots";
+          chatOfflineBanner.querySelector(".offline-banner__text").textContent = "Can't reach bot — Offline";
+          showToast("Still offline — check connection");
+        } else {
+          simulatedOffline = false;
+          contactsOfflineBanner.querySelector(".offline-banner__text").textContent = "Offline — can't reach bots";
+          chatOfflineBanner.querySelector(".offline-banner__text").textContent = "Can't reach bot — Offline";
+          updateStatusBar();
+          showToast("Reconnected");
+        }
+      }, 450);
+    }
+
+    function initBatteryStatus() {
+      if (!navigator.getBattery) return;
+      navigator.getBattery().then((battery) => {
+        const render = () => {
+          const pct = Math.round(battery.level * 100);
+          statusBatteryText.textContent = `${pct}%`;
+          statusBatteryFill.setAttribute("width", String(Math.max(2, Math.round((pct / 100) * 16.6))));
+        };
+        render();
+        battery.addEventListener("levelchange", render);
+      }).catch(() => {});
+    }
+
+    /* ---------- Sorting & Contacts List ---------- */
+
+    function getSortedGroups() {
+      const pinned = BOTS
+        .filter((b) => b.pinned)
+        .sort((a, b) => a.pinOrder - b.pinOrder || b.lastActivityTs - a.lastActivityTs);
+      pinned.forEach((b, idx) => { b.pinOrder = idx; });
+
+      const unpinned = BOTS
+        .filter((b) => !b.pinned)
+        .sort((a, b) => {
+          if (a.manualOrder !== null && b.manualOrder !== null) return a.manualOrder - b.manualOrder;
+          if (a.manualOrder !== null) return 1;
+          if (b.manualOrder !== null) return -1;
+          return b.lastActivityTs - a.lastActivityTs;
+        });
+
+      return { pinned, unpinned };
+    }
+
+    function appendPlainHighlights(container, text, query) {
+      if (!query) {
+        container.append(document.createTextNode(text));
+        return;
+      }
+      const lowerText = text.toLowerCase();
+      const lowerQuery = query.toLowerCase();
+      let cursor = 0;
+      let idx = lowerText.indexOf(lowerQuery, cursor);
+      while (idx !== -1) {
+        if (idx > cursor) container.append(document.createTextNode(text.slice(cursor, idx)));
+        const mark = document.createElement("mark");
+        mark.textContent = text.slice(idx, idx + query.length);
+        container.append(mark);
+        cursor = idx + query.length;
+        idx = lowerText.indexOf(lowerQuery, cursor);
+      }
+      if (cursor < text.length) container.append(document.createTextNode(text.slice(cursor)));
+    }
+
+    function renderContactSection(title, hint, bots, groupKey, query) {
+      if (!bots.length) return;
+      const heading = document.createElement("div");
+      heading.className = "section-label";
+      heading.dataset.group = groupKey;
+      const left = document.createElement("span");
+      left.textContent = title;
+      const right = document.createElement("span");
+      right.className = "section-label__hint";
+      right.textContent = hint;
+      heading.append(left, right);
+      contactScrollEl.append(heading);
+
+      const ul = document.createElement("ul");
+      ul.className = "contact-list";
+      ul.dataset.group = groupKey;
+
+      for (const bot of bots) {
+        const li = document.createElement("li");
+        li.className = bot.unread > 0 ? "contact-item is-unread" : "contact-item";
+        li.dataset.botId = bot.id;
+        li.dataset.group = groupKey;
+
+        const mainRow = document.createElement("div");
+        mainRow.className = "contact-main";
+        mainRow.setAttribute("role", "button");
+        mainRow.tabIndex = 0;
+        mainRow.addEventListener("click", (e) => {
+          if (e.target.closest(".row-menu-btn")) return;
+          openChat(bot.id, true);
+        });
+        mainRow.addEventListener("keydown", (e) => {
+          if (e.target !== mainRow) return;
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openChat(bot.id, true);
+          }
+        });
+
+        const avatarWrap = document.createElement("div");
+        avatarWrap.className = "avatar-wrap";
+
+        const avatar = document.createElement("span");
+        avatar.className = "avatar";
+        applyAvatar(avatar, bot);
+        avatar.setAttribute("aria-hidden", "true");
+
+        const dot = document.createElement("span");
+        dot.className = "unread-dot";
+        dot.setAttribute("aria-hidden", "true");
+
+        avatarWrap.append(avatar, dot);
+
+        const body = document.createElement("div");
+        body.className = "contact-body";
+
+        const top = document.createElement("div");
+        top.className = "contact-row-top";
+
+        const nameWrap = document.createElement("div");
+        nameWrap.className = "contact-name-wrap";
+
+        const name = document.createElement("span");
+        name.className = "contact-name";
+        appendPlainHighlights(name, bot.name, query);
+        nameWrap.append(name);
+
+        const metaRight = document.createElement("div");
+        metaRight.className = "contact-meta-right";
+
+        if (bot.pinned) {
+          const pin = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          pin.setAttribute("class", "pin-glyph");
+          pin.setAttribute("width", "13");
+          pin.setAttribute("height", "13");
+          pin.setAttribute("viewBox", "0 0 24 24");
+          pin.setAttribute("fill", "none");
+          pin.setAttribute("aria-hidden", "true");
+          pin.innerHTML = '<path d="M8 4h8l-1.2 5.5L17.5 13v1.5H6.5V13l2.7-3.5L8 4z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 14.5V21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>';
+          metaRight.append(pin);
+        }
+
+        const time = document.createElement("span");
+        time.className = "contact-time";
+        time.textContent = formatListTime(bot.lastActivityTs);
+
+        const menuBtn = document.createElement("button");
+        menuBtn.type = "button";
+        menuBtn.className = "icon-btn row-menu-btn";
+        menuBtn.setAttribute("aria-label", `Options for ${bot.name}`);
+        menuBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5.5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="18.5" r="1.7"/></svg>';
+        menuBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openRowMenu(bot, menuBtn);
+        });
+
+        metaRight.append(time, menuBtn);
+        top.append(nameWrap, metaRight);
+
+        const topic = document.createElement("div");
+        topic.className = "contact-topic";
+        const draftPreview = (bot.draftText || "").trim();
+        if (!query && (draftPreview || bot.draftAttachment)) {
+          const tag = document.createElement("span");
+          tag.className = "draft-tag";
+          tag.textContent = "Draft:";
+          topic.append(tag, document.createTextNode(draftPreview || bot.draftAttachment.name));
+        } else {
+          appendPlainHighlights(topic, bot.topic || "General session", query);
+        }
+
+        body.append(top, topic);
+        mainRow.append(avatarWrap, body);
+
+        const controls = document.createElement("div");
+        controls.className = "contact-controls";
+
+        const handle = document.createElement("button");
+        handle.type = "button";
+        handle.className = "drag-handle";
+        handle.setAttribute("aria-label", `Drag to reorder ${bot.name}`);
+        handle.title = "Drag to reorder";
+        handle.innerHTML = '<svg width="14" height="16" viewBox="0 0 14 16" fill="currentColor" aria-hidden="true"><circle cx="4" cy="3" r="1.3"/><circle cx="10" cy="3" r="1.3"/><circle cx="4" cy="8" r="1.3"/><circle cx="10" cy="8" r="1.3"/><circle cx="4" cy="13" r="1.3"/><circle cx="10" cy="13" r="1.3"/></svg>';
+        handle.addEventListener("pointerdown", (e) => startRowDrag(e, bot.id, li));
+
+        controls.append(handle);
+        li.append(mainRow, controls);
+        ul.append(li);
+      }
+
+      contactScrollEl.append(ul);
+    }
+
+    function toggleBotSearch(open) {
+      botSearchOpen = open;
+      botSearchBar.hidden = !open;
+      if (open) {
+        if (reorderMode) setReorderMode(false);
+        botSearchInput.focus();
+        botSearchInput.select();
+      } else {
+        botSearchQuery = "";
+        botSearchInput.value = "";
+        botSearchCount.textContent = "";
+      }
+      renderContacts();
+    }
+
+    function setReorderMode(enabled) {
+      if (enabled && botSearchOpen) {
+        botSearchOpen = false;
+        botSearchQuery = "";
+        botSearchBar.hidden = true;
+        botSearchInput.value = "";
+        botSearchCount.textContent = "";
+      }
+      reorderMode = enabled;
+      appShell.classList.toggle("is-reordering", enabled);
+      reorderDoneBtn.hidden = !enabled;
+      botSearchToggleBtn.hidden = enabled;
+      renderContacts();
+    }
+
+    function renderContacts() {
+      const prevScroll = contactScrollEl.scrollTop;
+      contactScrollEl.textContent = "";
+      const { pinned, unpinned } = getSortedGroups();
+      const q = botSearchOpen ? botSearchQuery.trim() : "";
+
+      if (q) {
+        const lq = q.toLowerCase();
+        const matches = (b) =>
+          b.name.toLowerCase().includes(lq) ||
+          (b.topic || "").toLowerCase().includes(lq);
+        const fPinned = pinned.filter(matches);
+        const fUnpinned = unpinned.filter(matches);
+        const total = fPinned.length + fUnpinned.length;
+        botSearchCount.textContent = `${total} found`;
+
+        if (!total) {
+          const empty = document.createElement("div");
+          empty.className = "empty-view-note";
+          empty.textContent = `No bots matching “${q}”`;
+          contactScrollEl.append(empty);
+          return;
+        }
+        renderContactSection("Pinned", "", fPinned, "pinned", q);
+        renderContactSection("Recent", "", fUnpinned, "unpinned", q);
+      } else {
+        botSearchCount.textContent = "";
+        renderContactSection("Pinned", reorderMode ? "Drag handles to reorder" : "", pinned, "pinned", "");
+        renderContactSection("Recent", reorderMode ? "Drag handles to reorder" : "", unpinned, "unpinned", "");
+      }
+      contactScrollEl.scrollTop = prevScroll;
+    }
+
+    /* ---------- Pointer Drag & Drop Reordering (Mouse + Touch) ---------- */
+
+    function startRowDrag(startEvent, draggedBotId, rowEl) {
+      startEvent.preventDefault();
+      closeMenu();
+
+      const rect = rowEl.getBoundingClientRect();
+      const offsetY = startEvent.clientY - rect.top;
+
+      const ghost = document.createElement("div");
+      ghost.className = "drag-ghost";
+      ghost.style.width = `${rect.width}px`;
+      ghost.style.left = `${rect.left}px`;
+      ghost.style.top = `${rect.top}px`;
+      ghost.style.display = "flex";
+      ghost.style.alignItems = "center";
+      for (const child of rowEl.childNodes) {
+        ghost.append(child.cloneNode(true));
+      }
+      document.body.appendChild(ghost);
+
+      rowEl.classList.add("is-dragging");
+
+      let dropTarget = null; // { botId, group, after }
+
+      const clearIndicators = () => {
+        contactScrollEl.querySelectorAll(".drop-before, .drop-after").forEach((el) => {
+          el.classList.remove("drop-before", "drop-after");
+        });
+      };
+
+      const onMove = (e) => {
+        ghost.style.top = `${e.clientY - offsetY}px`;
+        clearIndicators();
+        dropTarget = null;
+
+        const items = Array.from(contactScrollEl.querySelectorAll(".contact-item"))
+          .filter((item) => item.dataset.botId !== draggedBotId);
+        if (!items.length) return;
+        for (const item of items) {
+          const r = item.getBoundingClientRect();
+          if (e.clientY >= r.top && e.clientY <= r.bottom) {
+            const after = e.clientY > r.top + r.height / 2;
+            item.classList.add(after ? "drop-after" : "drop-before");
+            dropTarget = {
+              botId: item.dataset.botId,
+              group: item.dataset.group,
+              after
+            };
+            break;
+          }
+        }
+        if (!dropTarget) {
+          const first = items[0];
+          const last = items[items.length - 1];
+          if (e.clientY < first.getBoundingClientRect().top) {
+            first.classList.add("drop-before");
+            dropTarget = { botId: first.dataset.botId, group: first.dataset.group, after: false };
+          } else if (e.clientY > last.getBoundingClientRect().bottom) {
+            last.classList.add("drop-after");
+            dropTarget = { botId: last.dataset.botId, group: last.dataset.group, after: true };
+          }
+        }
+      };
+
+      const onUp = () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+        clearIndicators();
+        rowEl.classList.remove("is-dragging");
+        ghost.remove();
+
+        if (!dropTarget) return;
+
+        const dragged = getBot(draggedBotId);
+        const target = getBot(dropTarget.botId);
+        if (!dragged || !target || dragged.id === target.id) return;
+
+        const { pinned, unpinned } = getSortedGroups();
+
+        if (dropTarget.group === "pinned") {
+          const list = pinned.filter((b) => b.id !== dragged.id);
+          const tIdx = list.findIndex((b) => b.id === target.id);
+          const insertIdx = dropTarget.after ? tIdx + 1 : tIdx;
+          const wasPinned = dragged.pinned;
+          dragged.pinned = true;
+          dragged.manualOrder = null;
+          list.splice(insertIdx, 0, dragged);
+          list.forEach((b, i) => { b.pinOrder = i; });
+          if (!wasPinned) showToast(`${dragged.name} pinned`);
+        } else {
+          const list = unpinned.filter((b) => b.id !== dragged.id);
+          const tIdx = list.findIndex((b) => b.id === target.id);
+          const insertIdx = dropTarget.after ? tIdx + 1 : tIdx;
+          const wasPinned = dragged.pinned;
+          dragged.pinned = false;
+          list.splice(insertIdx, 0, dragged);
+          list.forEach((b, i) => { b.manualOrder = i; });
+          if (wasPinned) showToast(`${dragged.name} unpinned`);
+        }
+
+        renderContacts();
+      };
+
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
+    }
+
+    /* ---------- Menus & Edit Modal ---------- */
+
+    function closeMenu() {
+      menuPopover.hidden = true;
+      menuPopover.textContent = "";
+    }
+
+    function openMenuAt(anchorEl, items) {
+      closeMenu();
+      const vpRect = appViewport.getBoundingClientRect();
+      const aRect = anchorEl.getBoundingClientRect();
+
+      for (const item of items) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "menu-item";
+        btn.setAttribute("role", "menuitem");
+        const label = document.createElement("span");
+        label.textContent = item.label;
+        btn.append(label);
+        if (item.meta) {
+          const meta = document.createElement("span");
+          meta.className = "menu-item__meta";
+          meta.textContent = item.meta;
+          btn.append(meta);
+        }
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          closeMenu();
+          item.onClick();
+        });
+        menuPopover.append(btn);
+      }
+
+      menuPopover.hidden = false;
+      const mRect = menuPopover.getBoundingClientRect();
+      const top = Math.min(aRect.bottom - vpRect.top + 4, vpRect.height - mRect.height - 10);
+      const left = Math.max(10, Math.min(aRect.right - vpRect.left - mRect.width, vpRect.width - mRect.width - 10));
+      menuPopover.style.top = `${Math.max(8, top)}px`;
+      menuPopover.style.left = `${left}px`;
+    }
+
+    function openContactsMenu() {
+      openMenuAt(contactsMenuBtn, [
+        {
+          label: "Drag to reorder",
+          meta: reorderMode ? "On" : "Off",
+          onClick: () => {
+            setReorderMode(!reorderMode);
+            showToast(reorderMode ? "Drag handles enabled" : "Reorder mode off");
+          }
+        },
+        {
+          label: "Simulate offline",
+          meta: simulatedOffline ? "On" : "Off",
+          onClick: () => {
+            simulatedOffline = !simulatedOffline;
+            updateStatusBar();
+            showToast(simulatedOffline ? "Offline mode on" : "Back online");
+          }
+        }
+      ]);
+    }
+
+    function openRowMenu(bot, anchorEl) {
+      openMenuAt(anchorEl, [
+        {
+          label: bot.pinned ? "Unpin bot" : "Pin to top",
+          onClick: () => togglePin(bot)
+        },
+        {
+          label: "Drag to reorder",
+          meta: reorderMode ? "On" : "Off",
+          onClick: () => {
+            setReorderMode(!reorderMode);
+            showToast(reorderMode ? "Drag handles enabled" : "Reorder mode off");
+          }
+        },
+        {
+          label: "Edit bot",
+          onClick: () => openEditModal(bot.id)
+        },
+        {
+          label: bot.unread > 0 ? "Mark as read" : "Mark as unread",
+          onClick: () => {
+            bot.unread = bot.unread > 0 ? 0 : 1;
+            renderContacts();
+          }
+        }
+      ]);
+    }
+
+    function openChatMenu() {
+      const bot = getBot(activeBotId);
+      if (!bot) return;
+      const hasHidden = bot.hiddenCount > 0;
+      const canClear = bot.messages.length > bot.hiddenCount;
+
+      const items = [
+        {
+          label: bot.pinned ? "Unpin bot" : "Pin bot",
+          onClick: () => togglePin(bot)
+        },
+        {
+          label: "Edit bot",
+          onClick: () => openEditModal(bot.id)
+        },
+        {
+          label: "Timestamps",
+          meta: timeMode === "relative" ? "Relative" : "Exact",
+          onClick: () => {
+            timeMode = timeMode === "relative" ? "absolute" : "relative";
+            renderMessages(bot, "preserve");
+            showToast(`Timestamps: ${timeMode === "relative" ? "Relative" : "Exact"}`);
+          }
+        },
+        {
+          label: "Simulate offline",
+          meta: simulatedOffline ? "On" : "Off",
+          onClick: () => {
+            simulatedOffline = !simulatedOffline;
+            updateStatusBar();
+            showToast(simulatedOffline ? "Offline mode on" : "Back online");
+          }
+        },
+        {
+          label: "Fail next send",
+          meta: failNextMessage ? "Armed" : "Off",
+          onClick: () => {
+            failNextMessage = !failNextMessage;
+            showToast(failNextMessage ? "Next message will fail" : "Normal sending restored");
+          }
+        }
+      ];
+
+      if (canClear) {
+        items.push({
+          label: "Clear chat view",
+          meta: "Hide",
+          onClick: () => {
+            bot.hiddenCount = bot.messages.length;
+            renderMessages(bot, "preserve");
+            showToast("Chat history hidden");
+          }
+        });
+      }
+
+      if (hasHidden) {
+        items.push({
+          label: "Restore chat history",
+          meta: `${bot.hiddenCount}`,
+          onClick: () => {
+            bot.hiddenCount = 0;
+            renderMessages(bot, "force");
+            showToast("Chat history restored");
+          }
+        });
+      }
+
+      openMenuAt(chatMenuBtn, items);
+    }
+
+    function togglePin(bot) {
+      if (bot.pinned) {
+        bot.pinned = false;
+        bot.manualOrder = null;
+        showToast(`${bot.name} unpinned`);
+      } else {
+        const { pinned } = getSortedGroups();
+        bot.pinned = true;
+        bot.pinOrder = pinned.length;
+        bot.manualOrder = null;
+        showToast(`${bot.name} pinned`);
+      }
+      renderContacts();
+    }
+
+    function renderEditAvatarState(bot) {
+      applyAvatar(editAvatarPreview, {
+        initials: bot.initials,
+        bg: editDraftBg,
+        fg: editDraftFg,
+        avatarImage: editDraftImage
+      });
+      editAvatarClearBtn.hidden = !editDraftImage;
+      editSwatchGrid.querySelectorAll(".swatch[data-bg]").forEach((btn) => {
+        const selected = !editDraftImage && btn.dataset.bg.toLowerCase() === editDraftBg.toLowerCase();
+        btn.classList.toggle("is-selected", selected);
+      });
+      const customWrap = editSwatchGrid.querySelector(".swatch--custom");
+      if (customWrap) {
+        const isPreset = AVATAR_PALETTE.some((p) => p.bg.toLowerCase() === editDraftBg.toLowerCase());
+        customWrap.classList.toggle("is-selected", !editDraftImage && !isPreset);
+      }
+    }
+
+    function buildEditSwatches(bot) {
+      editSwatchGrid.textContent = "";
+      for (const p of AVATAR_PALETTE) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "swatch";
+        btn.dataset.bg = p.bg;
+        btn.style.backgroundColor = p.bg;
+        btn.style.color = p.fg;
+        btn.title = p.name;
+        btn.setAttribute("aria-label", p.name);
+        const core = document.createElement("span");
+        core.className = "swatch__core";
+        core.style.backgroundColor = p.fg;
+        btn.append(core);
+        btn.addEventListener("click", () => {
+          editDraftBg = p.bg;
+          editDraftFg = p.fg;
+          editDraftImage = null;
+          editAvatarFile.value = "";
+          renderEditAvatarState(bot);
+        });
+        editSwatchGrid.append(btn);
+      }
+      const customWrap = document.createElement("label");
+      customWrap.className = "swatch swatch--custom";
+      customWrap.title = "Custom colour";
+      const picker = document.createElement("input");
+      picker.type = "color";
+      picker.value = editDraftBg;
+      picker.setAttribute("aria-label", "Pick custom avatar colour");
+      picker.addEventListener("input", () => {
+        editDraftBg = picker.value;
+        editDraftFg = contrastTextForHex(picker.value);
+        editDraftImage = null;
+        editAvatarFile.value = "";
+        renderEditAvatarState(bot);
+      });
+      customWrap.append(picker);
+      editSwatchGrid.append(customWrap);
+    }
+
+    function openEditModal(botId) {
+      const bot = getBot(botId);
+      if (!bot) return;
+      editingBotId = bot.id;
+      editDraftBg = bot.bg;
+      editDraftFg = bot.fg;
+      editDraftImage = bot.avatarImage || null;
+      editTempObjectUrl = null;
+      editAvatarFile.value = "";
+      editModalTitle.textContent = `Edit ${bot.name}`;
+      editTopicInput.value = bot.topic || "";
+      buildEditSwatches(bot);
+      renderEditAvatarState(bot);
+      editModal.hidden = false;
+      editTopicInput.focus();
+      editTopicInput.select();
+    }
+
+    function closeEditModal() {
+      if (editTempObjectUrl) {
+        URL.revokeObjectURL(editTempObjectUrl);
+        editTempObjectUrl = null;
+      }
+      editingBotId = null;
+      editModal.hidden = true;
+    }
+
+    editAvatarPickBtn.addEventListener("click", () => editAvatarFile.click());
+    editAvatarFile.addEventListener("change", () => {
+      const bot = getBot(editingBotId);
+      const file = editAvatarFile.files && editAvatarFile.files[0];
+      if (!bot || !file || !file.type.startsWith("image/")) {
+        editAvatarFile.value = "";
+        return;
+      }
+      if (editTempObjectUrl) URL.revokeObjectURL(editTempObjectUrl);
+      editTempObjectUrl = URL.createObjectURL(file);
+      editDraftImage = editTempObjectUrl;
+      renderEditAvatarState(bot);
+    });
+
+    editAvatarClearBtn.addEventListener("click", () => {
+      const bot = getBot(editingBotId);
+      if (!bot) return;
+      if (editTempObjectUrl) {
+        URL.revokeObjectURL(editTempObjectUrl);
+        editTempObjectUrl = null;
+      }
+      editDraftImage = null;
+      editAvatarFile.value = "";
+      renderEditAvatarState(bot);
+    });
+
+    editForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const bot = getBot(editingBotId);
+      if (!bot) return;
+      const oldImage = bot.avatarImage;
+      bot.topic = editTopicInput.value.trim() || "General session";
+      bot.bg = editDraftBg;
+      bot.fg = editDraftFg;
+      bot.avatarImage = editDraftImage;
+      if (oldImage && oldImage !== bot.avatarImage) {
+        URL.revokeObjectURL(oldImage);
+      }
+      // Keep newly saved object URL alive (do not revoke on close)
+      if (editTempObjectUrl === bot.avatarImage) {
+        editTempObjectUrl = null;
+      }
+      closeEditModal();
+      renderContacts();
+      if (activeBotId === bot.id) {
+        updateChatHeader(bot);
+      }
+      showToast("Saved");
+    });
+
+    editCancelBtn.addEventListener("click", closeEditModal);
+    editModal.addEventListener("click", (e) => {
+      if (e.target === editModal) closeEditModal();
+    });
+
+    document.addEventListener("click", (e) => {
+      if (
+        !menuPopover.hidden &&
+        !menuPopover.contains(e.target) &&
+        e.target !== chatMenuBtn &&
+        e.target !== contactsMenuBtn
+      ) {
+        closeMenu();
+      }
+    });
+
+    /* ---------- Chat Rendering, Search & Selection ---------- */
+
+    function updateChatHeader(bot) {
+      applyAvatar(chatAvatarEl, bot);
+      chatNameEl.textContent = bot.name;
+      if (typingBots.has(bot.id)) {
+        chatStatusEl.textContent = "Typing…";
+        chatStatusEl.classList.add("is-typing");
+      } else {
+        chatStatusEl.textContent = bot.topic || "General session";
+        chatStatusEl.classList.remove("is-typing");
+      }
+    }
+
+    function appendHighlightedText(container, text, query) {
+      if (!query) {
+        container.textContent = text;
+        return;
+      }
+      const lowerText = text.toLowerCase();
+      const lowerQuery = query.toLowerCase();
+      let cursor = 0;
+      let idx = lowerText.indexOf(lowerQuery, cursor);
+      while (idx !== -1) {
+        if (idx > cursor) {
+          container.append(document.createTextNode(text.slice(cursor, idx)));
+        }
+        const mark = document.createElement("mark");
+        mark.textContent = text.slice(idx, idx + query.length);
+        container.append(mark);
+        searchMarks.push(mark);
+        cursor = idx + query.length;
+        idx = lowerText.indexOf(lowerQuery, cursor);
+      }
+      if (cursor < text.length) {
+        container.append(document.createTextNode(text.slice(cursor)));
+      }
+    }
+
+    function isNearBottom() {
+      return messageListEl.scrollHeight - messageListEl.scrollTop - messageListEl.clientHeight <= 52;
+    }
+
+    function updateScrollBottomBtn(markNew = false) {
+      const farUp = messageListEl.scrollHeight - messageListEl.scrollTop - messageListEl.clientHeight > 110;
+      scrollBottomBtn.hidden = !farUp;
+      if (!farUp) {
+        scrollBottomBtn.classList.remove("has-new");
+      } else if (markNew) {
+        scrollBottomBtn.classList.add("has-new");
+      }
+    }
+
+    function renderMessages(bot, scrollMode = "force") {
+      const prevScrollTop = messageListEl.scrollTop;
+      const wasNearBottom = isNearBottom();
+      const shouldStick = scrollMode === "force" || (scrollMode === "smart" && wasNearBottom);
+
+      messageListEl.textContent = "";
+      searchMarks = [];
+      copySelectionBtn.hidden = true;
+
+      if (bot.hiddenCount > 0) {
+        const banner = document.createElement("div");
+        banner.className = "history-banner";
+        const label = document.createElement("span");
+        label.textContent = `${bot.hiddenCount} earlier ${bot.hiddenCount === 1 ? "message" : "messages"} hidden`;
+        const restoreBtn = document.createElement("button");
+        restoreBtn.type = "button";
+        restoreBtn.className = "text-link-btn";
+        restoreBtn.textContent = "Restore";
+        restoreBtn.addEventListener("click", () => {
+          bot.hiddenCount = 0;
+          renderMessages(bot, "force");
+          showToast("Chat history restored");
+        });
+        banner.append(label, restoreBtn);
+        messageListEl.append(banner);
+      }
+
+      const visibleMessages = bot.messages.slice(bot.hiddenCount);
+
+      if (!visibleMessages.length && !typingBots.has(bot.id)) {
+        const note = document.createElement("div");
+        note.className = "empty-view-note";
+        note.textContent = "Chat view is clear. Send a message or restore hidden history above.";
+        messageListEl.append(note);
+      }
+
+      const query = searchOpen ? searchQuery.trim() : "";
+
+      for (let i = 0; i < visibleMessages.length; i++) {
+        const msg = visibleMessages[i];
+
+        if (msg.sender === "system") {
+          const sRow = document.createElement("div");
+          sRow.className = "msg-row msg-row--system";
+          const note = document.createElement("span");
+          note.className = "system-note";
+          note.textContent = msg.text;
+          sRow.append(note);
+          messageListEl.append(sRow);
+          continue;
+        }
+
+        const next = visibleMessages[i + 1];
+        const sameNextGroup = next && next.sender === msg.sender && !msg.failed && Math.abs(next.ts - msg.ts) < 2 * MIN;
+
+        const row = document.createElement("div");
+        row.className = `msg-row msg-row--${msg.sender}`;
+
+        const hasImage = Boolean(msg.attachment && msg.attachment.isImage);
+        const hasFile = Boolean(msg.attachment && !msg.attachment.isImage);
+
+        const bubble = document.createElement("div");
+        bubble.className = hasImage ? "bubble bubble--has-image" : "bubble";
+        if (msg.failed) bubble.classList.add("bubble--failed");
+
+        if (hasImage) {
+          const img = document.createElement("img");
+          img.className = "bubble__img";
+          img.src = msg.attachment.url;
+          img.alt = msg.attachment.name || "Attached image";
+          img.addEventListener("load", () => {
+            if (shouldStick) messageListEl.scrollTop = messageListEl.scrollHeight;
+          });
+          bubble.append(img);
+
+          if (msg.text) {
+            const caption = document.createElement("div");
+            caption.className = "bubble__caption";
+            appendHighlightedText(caption, msg.text, query);
+            bubble.append(caption);
+          }
+        } else if (hasFile) {
+          const link = document.createElement("a");
+          link.className = "file-chip";
+          link.href = msg.attachment.url;
+          link.rel = "noopener noreferrer";
+          link.download = msg.attachment.name;
+          link.innerHTML = '<span class="file-chip__icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3v5h5" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>';
+          const fMeta = document.createElement("div");
+          fMeta.className = "file-chip__meta";
+          const fName = document.createElement("div");
+          fName.className = "file-chip__name";
+          fName.textContent = msg.attachment.name;
+          const fSize = document.createElement("div");
+          fSize.className = "file-chip__size";
+          fSize.textContent = formatFileSize(msg.attachment.size) || "File";
+          fMeta.append(fName, fSize);
+          link.append(fMeta);
+          bubble.append(link);
+
+          if (msg.text) {
+            const caption = document.createElement("div");
+            caption.className = "bubble__caption";
+            appendHighlightedText(caption, msg.text, query);
+            bubble.append(caption);
+          }
+        } else {
+          appendHighlightedText(bubble, msg.text, query);
+        }
+
+        row.append(bubble);
+
+        const meta = document.createElement("div");
+        meta.className = "msg-meta";
+
+        if (msg.failed) {
+          const errWrap = document.createElement("span");
+          errWrap.className = "msg-error";
+          errWrap.textContent = msg.error || "Failed to send";
+          const retryBtn = document.createElement("button");
+          retryBtn.type = "button";
+          retryBtn.className = "msg-retry-btn";
+          retryBtn.textContent = "Retry";
+          retryBtn.addEventListener("click", () => retryMessage(bot, msg));
+          meta.append(errWrap, retryBtn);
+        } else {
+          if (!sameNextGroup) {
+            const timeEl = document.createElement("span");
+            timeEl.textContent = formatMessageTime(msg.ts);
+            timeEl.title = formatAbsoluteTime(msg.ts);
+            meta.append(timeEl);
+          }
+
+          if (msg.sender === "user") {
+            meta.append(tickSvg(msg.status || 1));
+          }
+        }
+
+        if (msg.text) {
+          const copyBtn = document.createElement("button");
+          copyBtn.type = "button";
+          copyBtn.className = "msg-copy-btn";
+          copyBtn.textContent = "Copy";
+          copyBtn.setAttribute("aria-label", "Copy full message");
+          copyBtn.addEventListener("click", () => copyText(msg.text));
+          meta.append(copyBtn);
+        }
+
+        row.append(meta);
+        messageListEl.append(row);
+      }
+
+      if (typingBots.has(bot.id)) {
+        const typingRow = document.createElement("div");
+        typingRow.className = "typing-row";
+        typingRow.innerHTML = '<div class="typing-bubble" aria-hidden="true"><span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span></div>';
+        const tLabel = document.createElement("span");
+        tLabel.className = "typing-label";
+        tLabel.textContent = `${bot.name} is typing…`;
+        const stopBtn = document.createElement("button");
+        stopBtn.type = "button";
+        stopBtn.className = "stop-inline-btn";
+        stopBtn.innerHTML = '<span class="stop-inline-btn__sq" aria-hidden="true"></span>Stop';
+        stopBtn.addEventListener("click", () => stopBotResponse(bot.id));
+        typingRow.append(tLabel, stopBtn);
+        messageListEl.append(typingRow);
+      }
+
+      if (query) {
+        updateSearchHighlight(bot);
+      } else if (shouldStick) {
+        messageListEl.scrollTop = messageListEl.scrollHeight;
+        updateScrollBottomBtn(false);
+      } else {
+        messageListEl.scrollTop = prevScrollTop;
+        updateScrollBottomBtn(scrollMode === "smart");
+      }
+    }
+
+    function updateSearchHighlight(bot) {
+      if (!searchQuery.trim()) {
+        searchCount.textContent = "";
+        return;
+      }
+      if (!searchMarks.length) {
+        const hiddenMatches = bot.messages
+          .slice(0, bot.hiddenCount)
+          .filter((m) => (m.text || "").toLowerCase().includes(searchQuery.trim().toLowerCase())).length;
+        searchCount.textContent = hiddenMatches > 0 ? `0 (${hiddenMatches} hidden)` : "0 / 0";
+        return;
+      }
+      searchMatchIdx = ((searchMatchIdx % searchMarks.length) + searchMarks.length) % searchMarks.length;
+      searchMarks.forEach((m, idx) => m.classList.toggle("is-current", idx === searchMatchIdx));
+      searchCount.textContent = `${searchMatchIdx + 1} / ${searchMarks.length}`;
+      searchMarks[searchMatchIdx].scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+
+    function toggleSearch(open) {
+      const bot = getBot(activeBotId);
+      searchOpen = open;
+      searchBar.hidden = !open;
+      if (open) {
+        searchInput.focus();
+        searchInput.select();
+      } else {
+        searchQuery = "";
+        searchInput.value = "";
+        searchCount.textContent = "";
+      }
+      if (bot) renderMessages(bot, open ? "preserve" : "smart");
+    }
+
+    searchToggleBtn.addEventListener("click", () => toggleSearch(!searchOpen));
+    searchCloseBtn.addEventListener("click", () => toggleSearch(false));
+    searchInput.addEventListener("input", () => {
+      searchQuery = searchInput.value;
+      searchMatchIdx = 0;
+      const bot = getBot(activeBotId);
+      if (bot) renderMessages(bot, "preserve");
+    });
+    searchInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && searchMarks.length) {
+        e.preventDefault();
+        searchMatchIdx += e.shiftKey ? -1 : 1;
+        updateSearchHighlight(getBot(activeBotId));
+      }
+    });
+    searchPrevBtn.addEventListener("click", () => {
+      if (!searchMarks.length) return;
+      searchMatchIdx -= 1;
+      updateSearchHighlight(getBot(activeBotId));
+    });
+    searchNextBtn.addEventListener("click", () => {
+      if (!searchMarks.length) return;
+      searchMatchIdx += 1;
+      updateSearchHighlight(getBot(activeBotId));
+    });
+
+    /* Partial text selection quick-copy pill */
+    let lastSelectedText = "";
+    document.addEventListener("selectionchange", () => {
+      if (!activeBotId) {
+        lastSelectedText = "";
+        copySelectionBtn.hidden = true;
+        return;
+      }
+      const sel = window.getSelection();
+      const raw = sel ? sel.toString() : "";
+      if (!raw.trim() || !sel.rangeCount) {
+        copySelectionBtn.hidden = true;
+        return;
+      }
+      const container = sel.getRangeAt(0).commonAncestorContainer;
+      if (messageListEl.contains(container)) {
+        lastSelectedText = raw;
+        copySelectionBtn.hidden = false;
+      } else {
+        copySelectionBtn.hidden = true;
+      }
+    });
+
+    copySelectionBtn.addEventListener("mousedown", (e) => e.preventDefault());
+    copySelectionBtn.addEventListener("click", () => {
+      const sel = window.getSelection();
+      const text = (sel && sel.toString()) || lastSelectedText;
+      if (text) {
+        copyText(text);
+        if (sel) sel.removeAllRanges();
+        lastSelectedText = "";
+        copySelectionBtn.hidden = true;
+      }
+    });
+
+    /* ---------- Navigation, Growing Input & Draft Preservation ---------- */
+
+    function autoResizeInput() {
+      messageInput.style.height = "auto";
+      const maxH = 132;
+      const next = Math.min(Math.max(44, messageInput.scrollHeight), maxH);
+      messageInput.style.height = `${next}px`;
+      messageInput.style.overflowY = messageInput.scrollHeight > maxH ? "auto" : "hidden";
+    }
+
+    function hasDraftContent() {
+      return messageInput.value.trim().length > 0 || Boolean(pendingAttachment);
+    }
+
+    function updateSendState() {
+      let mode = "voice";
+      if (hasDraftContent()) {
+        mode = "send";
+      } else if (activeBotId && activeJobs.has(activeBotId)) {
+        mode = "stop";
+      }
+      primaryActionBtn.dataset.mode = mode;
+      const labels = {
+        voice: "Start voice call",
+        send: "Send message",
+        stop: "Stop response"
+      };
+      primaryActionBtn.setAttribute("aria-label", labels[mode]);
+      primaryActionBtn.title = labels[mode];
+    }
+
+    function renderAttachmentPreview(att) {
+      if (!att) {
+        attachmentThumb.removeAttribute("src");
+        attachmentThumb.hidden = true;
+        attachmentFileIcon.hidden = true;
+        attachmentName.textContent = "";
+        attachmentHint.textContent = "Ready to send";
+        attachmentPreview.hidden = true;
+        return;
+      }
+      if (att.isImage) {
+        attachmentThumb.src = att.url;
+        attachmentThumb.hidden = false;
+        attachmentFileIcon.hidden = true;
+      } else {
+        attachmentThumb.removeAttribute("src");
+        attachmentThumb.hidden = true;
+        attachmentFileIcon.hidden = false;
+      }
+      attachmentName.textContent = att.name;
+      attachmentHint.textContent = att.size ? `${formatFileSize(att.size)} · Ready to send` : "Ready to send";
+      attachmentPreview.hidden = false;
+    }
+
+    function clearPendingAttachment(revokeUrl) {
+      if (pendingAttachment && revokeUrl) URL.revokeObjectURL(pendingAttachment.url);
+      pendingAttachment = null;
+      fileInput.value = "";
+      const bot = getBot(activeBotId);
+      if (bot) bot.draftAttachment = null;
+      renderAttachmentPreview(null);
+      updateSendState();
+    }
+
+    function saveCurrentDraft() {
+      const bot = getBot(activeBotId);
+      if (!bot) return;
+      bot.draftText = messageInput.value;
+      bot.draftAttachment = pendingAttachment;
+    }
+
+    function openChat(botId, pushHistory) {
+      const bot = getBot(botId);
+      if (!bot) return;
+
+      if (activeBotId) saveCurrentDraft();
+      stopDictation();
+      stopDuplexVoice();
+      closeMenu();
+      closeEditModal();
+      if (reorderMode) {
+        reorderMode = false;
+        appShell.classList.remove("is-reordering");
+        reorderDoneBtn.hidden = true;
+        botSearchToggleBtn.hidden = false;
+      }
+      activeBotId = bot.id;
+      bot.unread = 0;
+      updateChatHeader(bot);
+
+      // Restore preserved draft & attachment for this bot
+      messageInput.placeholder = "Message";
+      messageInput.value = bot.draftText || "";
+      pendingAttachment = bot.draftAttachment || null;
+      fileInput.value = "";
+      renderAttachmentPreview(pendingAttachment);
+      autoResizeInput();
+      updateSendState();
+
+      searchOpen = false;
+      searchQuery = "";
+      searchBar.hidden = true;
+      searchInput.value = "";
+      dismissKbdBtn.hidden = true;
+
+      renderMessages(bot, "force");
+      renderContacts();
+
+      appShell.classList.add("chat-open");
+      contactsScreen.setAttribute("aria-hidden", "true");
+      contactsScreen.inert = true;
+      chatScreen.setAttribute("aria-hidden", "false");
+      chatScreen.inert = false;
+
+      if (pushHistory) {
+        try { history.pushState({ botId: bot.id }, "", `#${bot.id}`); } catch (_) {}
+      }
+    }
+
+    function closeChat(fromPopState) {
+      if (!activeBotId) return;
+      saveCurrentDraft();
+      stopDictation();
+      stopDuplexVoice();
+      closeMenu();
+      closeEditModal();
+      activeBotId = null;
+      pendingAttachment = null;
+      renderAttachmentPreview(null);
+      searchOpen = false;
+      searchBar.hidden = true;
+      dismissKbdBtn.hidden = true;
+
+      appShell.classList.remove("chat-open");
+      contactsScreen.setAttribute("aria-hidden", "false");
+      contactsScreen.inert = false;
+      chatScreen.setAttribute("aria-hidden", "true");
+      chatScreen.inert = true;
+      messageInput.blur();
+      renderContacts();
+
+      if (!fromPopState && location.hash) {
+        try {
+          if (history.state && history.state.botId) history.back();
+          else history.replaceState(null, "", location.pathname + location.search);
+        } catch (_) {}
+      }
+    }
+
+    /* ---------- Sending Messages, Stop, Error/Retry & Ticks ---------- */
+
+    function stopBotResponse(botId) {
+      const job = activeJobs.get(botId);
+      if (!job) return;
+      for (const t of job.timers) clearTimeout(t);
+      activeJobs.delete(botId);
+      typingBots.delete(botId);
+
+      const bot = getBot(botId);
+      if (bot) {
+        bot.messages.push({ sender: "system", text: "Response stopped", ts: Date.now() });
+        if (activeBotId === botId) {
+          updateChatHeader(bot);
+          renderMessages(bot, "smart");
+          updateSendState();
+        }
+      }
+      showToast("Stopped");
+    }
+
+    function runMessageDelivery(bot, userMsg, onReplyCallback) {
+      const targetBotId = bot.id;
+      const shouldFail = isAppOffline() || failNextMessage;
+
+      if (shouldFail) {
+        const offlineReason = isAppOffline();
+        if (failNextMessage) failNextMessage = false;
+        const failTimer = setTimeout(() => {
+          activeJobs.delete(targetBotId);
+          userMsg.failed = true;
+          userMsg.error = offlineReason ? "Offline — couldn't reach bot" : "Couldn't send message";
+          if (activeBotId === targetBotId) {
+            renderMessages(bot, "smart");
+            updateSendState();
+          }
+        }, 380);
+        activeJobs.set(targetBotId, { timers: [failTimer], userMsg });
+        updateSendState();
+        return;
+      }
+
+      const att = userMsg.attachment;
+      const replyText = att
+        ? (att.isImage
+          ? (userMsg.text
+            ? "Got your image and note—looks clear. I'll use that context in this session."
+            : "Got the image—looks clear. Tell me what you'd like me to focus on.")
+          : (userMsg.text
+            ? `Got ${att.name} and your note. I'll work from that file in this session.`
+            : `Got ${att.name}—looks ready. What would you like me to do with it?`))
+        : bot.replies[bot.replyIndex % bot.replies.length];
+
+      if (!att) bot.replyIndex += 1;
+
+      const timers = [];
+
+      // Step 2: Read / acknowledged (2 ticks) + typing animation
+      timers.push(setTimeout(() => {
+        userMsg.status = 2;
+        typingBots.add(targetBotId);
+        if (activeBotId === targetBotId) {
+          updateChatHeader(bot);
+          renderMessages(bot, "smart");
+          updateSendState();
+        }
+      }, 380));
+
+      // Step 3: Bot replies + user message upgrades to 3 ticks (responded)
+      timers.push(setTimeout(() => {
+        activeJobs.delete(targetBotId);
+        typingBots.delete(targetBotId);
+        userMsg.status = 3;
+        const replyTs = Date.now();
+        bot.messages.push({ sender: "bot", text: replyText, ts: replyTs });
+        bot.lastActivityTs = replyTs;
+        if (!bot.pinned) bot.manualOrder = null;
+
+        if (activeBotId === targetBotId) {
+          updateChatHeader(bot);
+          renderMessages(bot, "smart");
+          updateSendState();
+        } else {
+          bot.unread += 1;
+          renderContacts();
+        }
+
+        if (onReplyCallback) onReplyCallback(replyText);
+      }, 2150));
+
+      activeJobs.set(targetBotId, { timers, userMsg });
+      updateSendState();
+    }
+
+    function sendUserMessage(bot, text, attached, onReplyCallback) {
+      if (activeJobs.has(bot.id)) {
+        stopBotResponse(bot.id);
+      }
+      const now = Date.now();
+      const userMsg = {
+        sender: "user",
+        text,
+        attachment: attached || null,
+        ts: now,
+        status: 1,
+        failed: false,
+        error: null
+      };
+
+      bot.messages.push(userMsg);
+      bot.lastActivityTs = now;
+      if (!bot.pinned) bot.manualOrder = null;
+      if (activeBotId === bot.id) {
+        renderMessages(bot, "force");
+      } else {
+        renderContacts();
+      }
+
+      runMessageDelivery(bot, userMsg, onReplyCallback);
+    }
+
+    function retryMessage(bot, userMsg) {
+      if (isAppOffline()) {
+        showToast("Still offline — tap Reconnect");
+        return;
+      }
+      if (activeJobs.has(bot.id)) {
+        stopBotResponse(bot.id);
+      }
+      userMsg.failed = false;
+      userMsg.error = null;
+      userMsg.status = 1;
+      userMsg.ts = Date.now();
+      bot.lastActivityTs = userMsg.ts;
+      if (!bot.pinned) bot.manualOrder = null;
+      if (activeBotId === bot.id) {
+        renderMessages(bot, "smart");
+      }
+      runMessageDelivery(bot, userMsg, null);
+    }
+
+    /* ---------- Voice Mode 1: Voice-to-Text Dictation ---------- */
+
+    function stopDictation() {
+      dictationActive = false;
+      dictateBtn.classList.remove("icon-btn--recording");
+      dictationBanner.hidden = true;
+      clearTimeout(dictationSimTimer);
+      if (dictationRec) {
+        const rec = dictationRec;
+        dictationRec = null;
+        try { rec.stop(); } catch (_) {}
+      }
+    }
+
+    function runSimulatedDictation() {
+      dictationStatus.textContent = "Listening (simulated)…";
+      const phrase = DEMO_DICTATION_LINES[demoLineIdx % DEMO_DICTATION_LINES.length];
+      demoLineIdx += 1;
+      const words = phrase.split(" ");
+      const prefix = messageInput.value.trim() ? `${messageInput.value.trim()} ` : "";
+      let idx = 0;
+
+      const step = () => {
+        if (!dictationActive) return;
+        idx += 1;
+        messageInput.value = prefix + words.slice(0, idx).join(" ");
+        saveCurrentDraft();
+        autoResizeInput();
+        updateSendState();
+        if (idx < words.length) {
+          dictationSimTimer = setTimeout(step, 160);
+        } else {
+          stopDictation();
+          messageInput.focus();
+          showToast("Voice converted to text");
+        }
+      };
+      dictationSimTimer = setTimeout(step, 380);
+    }
+
+    function toggleDictation() {
+      if (dictationActive) {
+        stopDictation();
+        return;
+      }
+      dictationActive = true;
+      dictateBtn.classList.add("icon-btn--recording");
+      dictationBanner.hidden = false;
+      dictationStatus.textContent = "Listening for voice input…";
+
+      if (SpeechRec && window.isSecureContext) {
+        try {
+          const rec = new SpeechRec();
+          rec.lang = "en-US";
+          rec.interimResults = true;
+          rec.continuous = false;
+          const prefix = messageInput.value.trim() ? `${messageInput.value.trim()} ` : "";
+          rec.onresult = (e) => {
+            const transcript = Array.from(e.results).map((r) => r[0].transcript).join("");
+            messageInput.value = prefix + transcript;
+            saveCurrentDraft();
+            autoResizeInput();
+            updateSendState();
+          };
+          rec.onerror = () => {
+            if (dictationRec === rec) dictationRec = null;
+            if (dictationActive) runSimulatedDictation();
+          };
+          rec.onend = () => {
+            if (dictationActive && dictationRec === rec) stopDictation();
+          };
+          dictationRec = rec;
+          rec.start();
+          return;
+        } catch (_) {
+          /* fall back cleanly below */
+        }
+      }
+      runSimulatedDictation();
+    }
+
+    /* ---------- Voice Mode 2: Full Duplex Continuous Conversation ---------- */
+
+    function cancelDuplexAudioAndMic() {
+      clearTimeout(duplexTimer);
+      if (duplexRec) {
+        const prev = duplexRec;
+        duplexRec = null;
+        try { prev.stop(); } catch (_) {}
+      }
+      if ("speechSynthesis" in window) {
+        try { window.speechSynthesis.cancel(); } catch (_) {}
+      }
+    }
+
+    function speakText(text, onDone) {
+      if (!duplexSpeakerOn || !("speechSynthesis" in window)) {
+        duplexTimer = setTimeout(onDone, 1400);
+        return;
+      }
+      try {
+        window.speechSynthesis.cancel();
+        const utt = new SpeechSynthesisUtterance(text);
+        utt.rate = 1.03;
+        utt.onend = onDone;
+        utt.onerror = onDone;
+        window.speechSynthesis.speak(utt);
+      } catch (_) {
+        duplexTimer = setTimeout(onDone, 1400);
+      }
+    }
+
+    function startDuplexListening() {
+      if (!duplexActive) return;
+      cancelDuplexAudioAndMic();
+      voiceOrb.classList.remove("is-bot");
+      if (duplexMuted) {
+        voiceOrb.classList.add("is-muted");
+        voiceState.textContent = "Microphone muted";
+        return;
+      }
+      voiceOrb.classList.remove("is-muted");
+      voiceState.textContent = "Listening…";
+
+      if (SpeechRec && window.isSecureContext) {
+        try {
+          const rec = new SpeechRec();
+          rec.lang = "en-US";
+          rec.interimResults = true;
+          rec.continuous = false;
+          let finalText = "";
+          let hadError = false;
+          rec.onresult = (e) => {
+            const text = Array.from(e.results).map((r) => r[0].transcript).join("");
+            voiceTranscript.textContent = `“${text}”`;
+            if (e.results[e.results.length - 1].isFinal) finalText = text.trim();
+          };
+          rec.onerror = (e) => {
+            const code = e && e.error;
+            if (code !== "no-speech" && code !== "aborted") {
+              hadError = true;
+              if (duplexRec === rec) duplexRec = null;
+              voiceNote.textContent = "Mic unavailable — tap Simulate turn to test continuous voice.";
+            }
+          };
+          rec.onend = () => {
+            if (!duplexActive || duplexRec !== rec) return;
+            duplexRec = null;
+            if (hadError) return;
+            if (finalText) {
+              handleDuplexUtterance(finalText);
+            } else if (!duplexMuted) {
+              duplexTimer = setTimeout(startDuplexListening, 450);
+            }
+          };
+          duplexRec = rec;
+          rec.start();
+          voiceNote.textContent = "Live microphone active";
+          return;
+        } catch (_) {}
+      }
+      voiceNote.textContent = "Tap Simulate turn to test the continuous duplex loop.";
+    }
+
+    function handleDuplexUtterance(spokenText) {
+      const bot = getBot(activeBotId);
+      if (!duplexActive || !bot) return;
+      cancelDuplexAudioAndMic();
+      if (isAppOffline()) {
+        voiceState.textContent = "Offline — can't reach bot";
+        voiceTranscript.textContent = "Reconnect to continue voice conversation.";
+        return;
+      }
+
+      voiceState.textContent = "Thinking…";
+      voiceTranscript.textContent = `You: “${spokenText}”`;
+
+      sendUserMessage(bot, spokenText, null, (replyText) => {
+        if (!duplexActive) return;
+        voiceOrb.classList.add("is-bot");
+        voiceState.textContent = `${bot.name} speaking…`;
+        voiceTranscript.textContent = replyText;
+        speakText(replyText, () => {
+          if (duplexActive) startDuplexListening();
+        });
+      });
+    }
+
+    function startDuplexVoice() {
+      const bot = getBot(activeBotId);
+      if (!bot) return;
+      stopDictation();
+      closeMenu();
+
+      duplexActive = true;
+      duplexMuted = false;
+      voiceMuteBtn.classList.remove("is-active");
+      voiceMuteBtn.setAttribute("aria-pressed", "false");
+      voiceMuteBtn.setAttribute("aria-label", "Mute microphone");
+      applyAvatar(voiceAvatar, bot);
+      voiceName.textContent = bot.name;
+      voiceTranscript.textContent = "Speak naturally—turns are also saved in this chat.";
+      chatScreen.inert = true;
+      voiceOverlay.hidden = false;
+      startDuplexListening();
+    }
+
+    function stopDuplexVoice() {
+      if (!duplexActive) return;
+      duplexActive = false;
+      cancelDuplexAudioAndMic();
+      voiceOverlay.hidden = true;
+      if (activeBotId) chatScreen.inert = false;
+    }
+
+    /* ---------- Event Wiring ---------- */
+
+    botSearchToggleBtn.addEventListener("click", () => toggleBotSearch(!botSearchOpen));
+    botSearchCloseBtn.addEventListener("click", () => toggleBotSearch(false));
+    botSearchInput.addEventListener("input", () => {
+      botSearchQuery = botSearchInput.value;
+      renderContacts();
+    });
+
+    contactsMenuBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (!menuPopover.hidden) closeMenu();
+      else openContactsMenu();
+    });
+    reorderDoneBtn.addEventListener("click", () => {
+      setReorderMode(false);
+      showToast("Order saved");
+    });
+
+    backBtn.addEventListener("click", () => closeChat(false));
+    chatPeerBtn.addEventListener("click", () => openEditModal(activeBotId));
+    chatMenuBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (!menuPopover.hidden) closeMenu();
+      else openChatMenu();
+    });
+
+    function submitComposer() {
+      stopDictation();
+      const text = messageInput.value.trim();
+      const bot = getBot(activeBotId);
+      if ((!text && !pendingAttachment) || !bot) return;
+
+      const attached = pendingAttachment;
+      messageInput.value = "";
+      bot.draftText = "";
+      bot.draftAttachment = null;
+      autoResizeInput();
+      clearPendingAttachment(false);
+      sendUserMessage(bot, text, attached);
+    }
+
+    primaryActionBtn.addEventListener("mousedown", (e) => {
+      if (primaryActionBtn.dataset.mode === "send") {
+        e.preventDefault(); // Keep input focus/keyboard open when tapping Send
+      }
+    });
+
+    primaryActionBtn.addEventListener("click", () => {
+      const mode = primaryActionBtn.dataset.mode;
+      if (mode === "send") {
+        submitComposer();
+      } else if (mode === "stop") {
+        stopBotResponse(activeBotId);
+      } else {
+        startDuplexVoice();
+      }
+    });
+
+    document.querySelectorAll(".reconnect-btn").forEach((btn) => {
+      btn.addEventListener("click", triggerReconnect);
+    });
+
+    scrollBottomBtn.addEventListener("click", () => {
+      messageListEl.scrollTo({ top: messageListEl.scrollHeight, behavior: "smooth" });
+      scrollBottomBtn.classList.remove("has-new");
+    });
+
+    messageListEl.addEventListener("scroll", () => updateScrollBottomBtn(false));
+
+    // Tap empty message list space to dismiss keyboard without losing draft or scroll position
+    messageListEl.addEventListener("click", (e) => {
+      const sel = window.getSelection();
+      if (sel && sel.toString().trim()) return;
+      if (e.target.closest("button, a, .bubble")) return;
+      if (document.activeElement === messageInput) {
+        messageInput.blur();
+      }
+    });
+
+    dismissKbdBtn.addEventListener("mousedown", (e) => e.preventDefault());
+    dismissKbdBtn.addEventListener("click", () => {
+      messageInput.blur();
+    });
+
+    messageInput.addEventListener("focus", () => {
+      dismissKbdBtn.hidden = false;
+    });
+
+    messageInput.addEventListener("blur", () => {
+      dismissKbdBtn.hidden = true;
+    });
+
+    composerPill.addEventListener("click", (e) => {
+      if (!e.target.closest("button")) messageInput.focus();
+    });
+
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", () => {
+        if (activeBotId && isNearBottom()) {
+          messageListEl.scrollTop = messageListEl.scrollHeight;
+        }
+      });
+    }
+
+    voiceEndBtn.addEventListener("click", stopDuplexVoice);
+    voiceMuteBtn.addEventListener("click", () => {
+      duplexMuted = !duplexMuted;
+      voiceMuteBtn.classList.toggle("is-active", duplexMuted);
+      voiceMuteBtn.setAttribute("aria-pressed", String(duplexMuted));
+      voiceMuteBtn.setAttribute("aria-label", duplexMuted ? "Unmute microphone" : "Mute microphone");
+      startDuplexListening();
+    });
+    voiceSpeakerBtn.addEventListener("click", () => {
+      duplexSpeakerOn = !duplexSpeakerOn;
+      voiceSpeakerBtn.classList.toggle("is-active", duplexSpeakerOn);
+      voiceSpeakerBtn.setAttribute("aria-pressed", String(duplexSpeakerOn));
+      voiceSpeakerBtn.setAttribute("aria-label", duplexSpeakerOn ? "Mute spoken replies" : "Unmute spoken replies");
+      if (!duplexSpeakerOn && "speechSynthesis" in window) {
+        try { window.speechSynthesis.cancel(); } catch (_) {}
+      }
+    });
+    voiceDemoTurnBtn.addEventListener("click", () => {
+      if (!duplexActive) return;
+      const sample = DEMO_DICTATION_LINES[demoLineIdx % DEMO_DICTATION_LINES.length];
+      demoLineIdx += 1;
+      handleDuplexUtterance(sample);
+    });
+
+    dictateBtn.addEventListener("click", toggleDictation);
+    dictationStopBtn.addEventListener("click", stopDictation);
+
+    attachBtn.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) {
+        fileInput.value = "";
+        return;
+      }
+      if (pendingAttachment) URL.revokeObjectURL(pendingAttachment.url);
+      const url = URL.createObjectURL(file);
+      pendingAttachment = {
+        url,
+        name: file.name || "Attachment",
+        size: file.size || 0,
+        isImage: Boolean(file.type && file.type.startsWith("image/")),
+        mime: file.type || ""
+      };
+      saveCurrentDraft();
+      renderAttachmentPreview(pendingAttachment);
+      updateSendState();
+      messageInput.focus();
+    });
+
+    attachmentRemove.addEventListener("click", () => clearPendingAttachment(true));
+
+    messageInput.addEventListener("input", () => {
+      const stick = isNearBottom();
+      saveCurrentDraft();
+      autoResizeInput();
+      updateSendState();
+      if (stick) messageListEl.scrollTop = messageListEl.scrollHeight;
+    });
+
+    messageInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        if (hasDraftContent()) submitComposer();
+      }
+    });
+
+    composerForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      submitComposer();
+    });
+
+    window.addEventListener("popstate", () => {
+      const hashId = location.hash.replace(/^#/, "");
+      if (hashId && getBot(hashId)) openChat(hashId, false);
+      else closeChat(true);
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      if (!editModal.hidden) return closeEditModal();
+      if (!menuPopover.hidden) return closeMenu();
+      if (duplexActive) return stopDuplexVoice();
+      if (searchOpen) return toggleSearch(false);
+      if (activeBotId) return closeChat(false);
+      if (botSearchOpen) return toggleBotSearch(false);
+      if (reorderMode) setReorderMode(false);
+    });
+
+    // Init
+    updateStatusBar();
+    setInterval(updateStatusBar, 15000);
+    window.addEventListener("online", updateStatusBar);
+    window.addEventListener("offline", updateStatusBar);
+    initBatteryStatus();
+
+    renderContacts();
+    const initialId = location.hash.replace(/^#/, "");
+    if (initialId && getBot(initialId)) {
+      openChat(initialId, false);
+    }
+  </script>
+</body>
+</html>
