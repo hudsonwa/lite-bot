@@ -1,6 +1,6 @@
 {
-  "name": "Lite Bots",
-  "short_name": "Lite Bots",
+  "name": "Lite Bot",
+  "short_name": "Lite Bot",
   "description": "Clean, lean, dark-mode front-end prototype for hermes-lite.",
   "start_url": "./",
   "scope": "./",
